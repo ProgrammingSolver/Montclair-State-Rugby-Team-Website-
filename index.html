@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>MSU Rugby Club | Montclair State University Men's Rugby</title>
+
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+
+  <!-- Bootstrap -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB"
+    crossorigin="anonymous"
+  >
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  >
+
+  <!-- Our CSS -->
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+<!-- =====================================================
+     TOP BAR
+===================================================== -->
+
+<div class="top-bar">
+  <div class="container d-flex justify-content-between align-items-center">
+
+    <div>
+      <span>🏉 MONTCLAIR STATE MEN'S RUGBY</span>
+    </div>
+
+        <div class="top-links">
+      <a href="#media">Connect</a>
+      <a href="#contact">Contact</a>
+      <a href="/admin">Log In</a>
+    </div>
+
+  </div>
+</div>
+
+
+<!-- =====================================================
+     NAVIGATION
+===================================================== -->
+
+<nav class="navbar navbar-expand-lg main-navbar sticky-top">
+
+  <div class="container">
+
+    <a class="navbar-brand" href="#home">
+
+      <div class="logo-placeholder" id="siteLogo">LOGO</div>
+
+      <div class="brand-text">
+        <span>MSU RUGBY CLUB</span>
+        <small>MEN'S RUGBY • MONTCLAIR STATE UNIVERSITY</small>
+      </div>
+
+    </a>
+
+
+    <button
+      class="navbar-toggler"
+      type="button"
+      data-bs-toggle="collapse"
+      data-bs-target="#mainNav"
+      aria-controls="mainNav"
+      aria-expanded="false"
+      aria-label="Toggle navigation">
+
+      <span class="navbar-toggler-icon"></span>
+
+    </button>
+
+
+    <div class="collapse navbar-collapse" id="mainNav">
+
+      <ul class="navbar-nav ms-auto">
+
+        <li class="nav-item">
+          <a class="nav-link" href="#home">HOME</a>
+        </li>
+
+        <li class="nav-item dropdown">
+
+          <a
+            class="nav-link dropdown-toggle"
+            href="#team"
+            role="button"
+            data-bs-toggle="dropdown">
+
+            TEAM
+
+          </a>
+
+          <ul class="dropdown-menu">
+
+            <li>
+              <a class="dropdown-item" href="#about">
+                About
+              </a>
+            </li>
+
+            <li>
+              <a class="dropdown-item" href="#roster">
+                Roster
+              </a>
+            </li>
+
+            <li>
+              <a class="dropdown-item" href="#coaches">
+                Coaches
+              </a>
+            </li>
+
+            <li>
+              <a class="dropdown-item" href="#history">History</a>
+              <a class="dropdown-item" href="#alumni">Alumni</a>
+            </li>
+
+          </ul>
+
+        </li>
+
+
+        <li class="nav-item">
+          <a class="nav-link" href="#schedule">
+            SCHEDULE
+          </a>
+        </li>
+
+
+        <li class="nav-item">
+          <a class="nav-link" href="#news">
+            NEWS
+          </a>
+        </li>
+
+
+        <li class="nav-item">
+          <a class="nav-link" href="#media">
+            MEDIA
+          </a>
+        </li>
+
+
+        <li class="nav-item">
+          <a
+            class="nav-link join-nav"
+            href="#join">
+            JOIN THE TEAM
+          </a>
+        </li>
+
+      </ul>
+
+    </div>
+
+  </div>
+
+</nav>
+
+
+<!-- =====================================================
+     HERO
+===================================================== -->
+
+<header id="home" class="hero">
+
+  <div class="hero-image"></div>
+
+  <div class="hero-overlay"></div>
+
+  <div class="container hero-content">
+
+    <div class="hero-label">
+      MONTCLAIR STATE UNIVERSITY • MEN'S CLUB RUGBY
+    </div>
+
+    <h1>
+      BUILT TO<br>
+      <span>COMPETE.</span>
+    </h1>
+
+    <p>
+      Welcome to the Montclair State University Men's Rugby Club.
+      One team. One club. No experience necessary.
+    </p>
+
+    <div class="hero-buttons">
+
+      <a href="#join" class="btn btn-team">
+        JOIN THE TEAM
+      </a>
+
+      <a href="#schedule" class="btn btn-outline-light">
+        VIEW SCHEDULE
+      </a>
+
+    </div>
+
+  </div>
+
+  <div class="hero-scroll">
+    SCROLL TO EXPLORE ↓
+  </div>
+
+</header>
+
+
+<!-- =====================================================
+     MATCH CENTER
+===================================================== -->
+
+<section class="match-center">
+
+  <div class="container">
+
+    <div class="match-heading">
+
+      <span>
+        MATCH CENTER
+      </span>
+
+      <h2>
+        NEXT MATCH
+      </h2>
+
+    </div>
+
+
+    <div id="nextMatch" class="match-card">
+
+      <!-- JavaScript fills this -->
+
+    </div>
+
+  </div>
+
+</section>
+
+
+<!-- NEWS -->
+<section id="news" class="section news-section">
+  <div class="container">
+    <div class="section-header">
+      <div><span class="section-kicker">CLUB UPDATES</span><h2>TEAM NEWS</h2></div>
+    </div>
+    <div id="newsList" class="row g-4"><p class="text-muted">No news articles have been posted yet.</p></div>
+  </div>
+</section>
+
+
+<!-- =====================================================
+     ABOUT
+===================================================== -->
+
+<section id="about" class="about-section">
+
+  <div class="container">
+
+    <div class="row align-items-center g-5">
+
+      <div class="col-lg-6">
+
+        <div class="about-image placeholder-image">
+          TEAM ACTION PHOTO
+        </div>
+
+      </div>
+
+
+      <div class="col-lg-6">
+
+        <span class="section-kicker">
+          ABOUT THE CLUB
+        </span>
+
+        <h2>
+          MORE THAN<br>
+          <span>A TEAM.</span>
+        </h2>
+
+        <p class="lead">
+          The Montclair State University Men's Rugby Club is a competitive club team
+          representing MSU in the Tri-State Rugby Conference.
+        </p>
+
+        <p>
+          Whether you've played rugby for years or have never touched
+          a rugby ball before, there's a place for you here.
+        </p>
+
+        <p>
+          The club welcomes players of all experience levels, including students who are completely new to rugby.
+        </p>
+
+        <a href="#join" class="btn btn-team">
+          FIND YOUR PLACE →
+        </a>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</section>
+
+
+<!-- =====================================================
+     QUICK STATS
+===================================================== -->
+
+<section class="stats-section">
+  <div class="container">
+    <div class="row text-center g-0">
+      <div class="col-6 col-lg-3 stat"><strong>MSU</strong><span>RED HAWKS</span></div>
+      <div class="col-6 col-lg-3 stat"><strong>TRI-STATE</strong><span>RUGBY CONFERENCE</span></div>
+      <div class="col-6 col-lg-3 stat"><strong>ALL</strong><span>EXPERIENCE LEVELS</span></div>
+      <div class="col-6 col-lg-3 stat"><strong>CLUB</strong><span>COLLEGIATE RUGBY</span></div>
+    </div>
+  </div>
+</section>
+
+
+<!-- =====================================================
+     SCHEDULE
+===================================================== -->
+
+<section id="schedule" class="section schedule-section">
+
+  <div class="container">
+
+    <div class="section-header">
+
+      <div>
+
+        <span class="section-kicker">
+          CLUB SCHEDULE
+        </span>
+
+        <h2>
+          SCHEDULE
+        </h2>
+
+      </div>
+
+    </div>
+
+
+    <div class="schedule-controls">
+
+      <button
+        class="schedule-filter active"
+        data-filter="all">
+        ALL
+      </button>
+
+      <button
+        class="schedule-filter"
+        data-filter="game">
+        MATCHES
+      </button>
+
+      <button
+        class="schedule-filter"
+        data-filter="practice">
+        PRACTICES
+      </button>
+
+    </div>
+
+
+        <div id="scheduleList">
+
+      <!-- JavaScript generates schedule -->
+
+    </div>
+
+    <div id="currentSeasonRecord" class="season-record-band">
+      <!-- JavaScript fills current season record -->
+    </div>
+
+  </div>
+
+</section>
+
+
+<!-- =====================================================
+     JOIN
+===================================================== -->
+
+<section id="join" class="join-section">
+
+  <div class="container">
+
+    <div class="row align-items-center g-5">
+
+      <div class="col-lg-6">
+
+        <span class="section-kicker">
+          RECRUITING
+        </span>
+
+        <h2>
+          WANT TO<br>
+          <span>PLAY RUGBY?</span>
+        </h2>
+
+        <p class="lead">
+          You don't need experience.
+        </p>
+
+        <p>
+          Rugby is for everyone. Come to a practice, meet the team,
+          learn the game, and see if rugby is right for you.
+        </p>
+
+        <div class="recruiting-points">
+
+          <div>
+            ✓ No previous experience required
+          </div>
+
+          <div>
+            ✓ All skill levels welcome
+          </div>
+
+          <div>
+            ✓ Learn from experienced players
+          </div>
+
+          <div>
+            ✓ Make friends and compete
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <div class="col-lg-6">
+
+        <div class="join-card">
+
+          <h3>
+            JOIN THE TEAM
+          </h3>
+
+          <p>
+            Tell us a little about yourself and we'll get in touch.
+          </p>
+
+
+          <form id="joinForm">
+
+            <div class="mb-3">
+
+              <label for="playerName">
+                NAME
+              </label>
+
+              <input
+                type="text"
+                id="playerName"
+                class="form-control"
+                placeholder="Your name"
+                required>
+
+            </div>
+
+
+            <div class="mb-3">
+
+              <label for="playerEmail">
+                EMAIL
+              </label>
+
+              <input
+                type="email"
+                id="playerEmail"
+                class="form-control"
+                placeholder="you@example.com"
+                required>
+
+            </div>
+
+
+            <div class="row">
+
+              <div class="col-md-6 mb-3">
+
+                <label for="position">
+                  POSITION
+                </label>
+
+                <select id="position" class="form-select" required>
+                  <option value="">Select a position...</option>
+
+                  <optgroup label="Forwards">
+                    <option value="Loosehead Prop (1)">Loosehead Prop (1)</option>
+                    <option value="Hooker (2)">Hooker (2)</option>
+                    <option value="Tighthead Prop (3)">Tighthead Prop (3)</option>
+                    <option value="Lock (4)">Lock (4)</option>
+                    <option value="Lock (5)">Lock (5)</option>
+                    <option value="Blindside Flanker (6)">Blindside Flanker (6)</option>
+                    <option value="Openside Flanker (7)">Openside Flanker (7)</option>
+                    <option value="Number 8 (8)">Number 8 (8)</option>
+                  </optgroup>
+
+                  <optgroup label="Backs">
+                    <option value="Scrum-half (9)">Scrum-half (9)</option>
+                    <option value="Fly-half (10)">Fly-half (10)</option>
+                    <option value="Left Wing (11)">Left Wing (11)</option>
+                    <option value="Inside Centre (12)">Inside Centre (12)</option>
+                    <option value="Outside Centre (13)">Outside Centre (13)</option>
+                    <option value="Right Wing (14)">Right Wing (14)</option>
+                    <option value="Full-back (15)">Full-back (15)</option>
+                  </optgroup>
+
+                  <option value="Not Sure Yet">Not Sure Yet</option>
+                </select>
+
+              </div>
+
+
+              <div class="col-md-6 mb-3">
+
+                <label for="experience">
+                  EXPERIENCE
+                </label>
+
+                <select id="experience" class="form-select" required>
+                  <option value="">Select...</option>
+                  <option value="None">None</option>
+                  <option value="Beginner">Beginner</option>
+                  <option value="Intermediate">Intermediate</option>
+                  <option value="Advanced">Advanced</option>
+                </select>
+
+              </div>
+
+            </div>
+
+
+            <div class="mb-3">
+
+              <label for="message">
+                MESSAGE
+              </label>
+
+                            <textarea
+                id="message"
+                class="form-control"
+                rows="4"
+                maxlength="300"
+                placeholder="Tell us anything you'd like us to know..."></textarea>
+              <div class="char-count-row">
+                <span id="messageCount">0 / 300</span>
+                <span id="messageLimitWarning" class="char-limit-warning d-none">Character Limit Reached</span>
+              </div>
+
+            </div>
+
+
+            <button
+              type="submit"
+              class="btn btn-team w-100">
+
+              SUBMIT INTEREST →
+
+            </button>
+
+          </form>
+
+
+                    <div
+            id="joinConfirmation"
+            class="alert alert-success mt-3 d-none">
+            Submitted! Thanks for reaching out.
+          </div>
+          <div id="joinError" class="alert alert-danger mt-3 d-none"></div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</section>
+
+
+<!-- ROSTER -->
+<section id="roster" class="section roster-section">
+  <div class="container">
+    <div class="section-header">
+      <div><span class="section-kicker">MEET THE TEAM</span><h2>ROSTER</h2></div>
+    </div>
+    <div class="row g-4">
+      <div class="col-12">
+        <div class="player-card">
+          <div class="player-info">
+            <span>PLAYER ROSTER</span>
+            <h3>ROSTER UPDATES COMING SOON</h3>
+            <p>Current player profiles and team leadership are maintained by club administrators.</p><div id="rosterList" class="row g-4"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- ALUMNI -->
+<section id="alumni" class="section py-5"><div class="container"><div class="section-header"><div><span class="section-kicker">FORMER PLAYERS</span><h2>ALUMNI</h2></div></div><div id="alumniList" class="row g-4"><p class="text-muted">Alumni profiles will appear here.</p></div></div></section>
+
+<!-- COACHES -->
+<section id="coaches" class="coaches-section">
+  <div class="container">
+    <div class="section-header">
+      <div><span class="section-kicker">CLUB LEADERSHIP</span><h2>COACHES & STAFF</h2></div>
+    </div>
+    <div id="staffList" class="row g-4">
+      <!-- JavaScript fills staff from admin -->
+    </div>
+  </div>
+</section>
+
+
+<!-- HISTORY -->
+<section id="history" class="history-section">
+  <div class="container">
+    <div class="section-header">
+      <div><span class="section-kicker">OUR STORY</span><h2>HISTORY</h2></div>
+    </div>
+    <div id="allTimeRecord" class="season-record-band history-record">
+      <!-- JavaScript fills all-time record -->
+    </div>
+    <div class="history-timeline">
+      <div class="history-item">
+        <div class="history-year">MSU</div>
+        <div><h3>MONTCLAIR STATE UNIVERSITY</h3><p>The men's rugby club represents Montclair State University in collegiate club competition.</p></div>
+      </div>
+      <div class="history-item">
+        <div class="history-year">TRI-STATE</div>
+        <div><h3>CONFERENCE COMPETITION</h3><p>The club competes in the Tri-State Rugby Conference.</p></div>
+      </div>
+      <div class="history-item">
+        <div class="history-year">PLAYOFFS</div>
+        <div><h3>NATIONAL PLAYOFF APPEARANCES</h3><p>The university's club sports listing notes national playoff appearances and a top-12 ranking.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- MEDIA -->
+<section id="media" class="section media-section">
+  <div class="container">
+    <div class="section-header">
+      <div><span class="section-kicker">FOLLOW THE CLUB</span><h2>CONNECT</h2></div>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-6">
+        <a id="instagramLink" href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" class="social-card instagram-card">
+          <div><span>FOLLOW THE TEAM</span><h3>INSTAGRAM</h3><p>Follow MSU Rugby for team photos, updates, and announcements.</p></div>
+          <strong>→</strong>
+        </a>
+      </div>
+      <div class="col-md-6">
+        <a href="https://inside.montclair.edu/campus-life-and-recreation/campus-recreation/club-sports" target="_blank" rel="noopener noreferrer" class="social-card youtube-card">
+          <div><span>OFFICIAL UNIVERSITY LISTING</span><h3>CLUB SPORTS DIRECTORY</h3><p>Find the Montclair State University club sports information page.</p></div>
+          <strong>→</strong>
+        </a>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<!-- CONTACT -->
+<section id="contact" class="contact-section">
+  <div class="container text-center">
+    <span class="section-kicker">GET IN TOUCH</span>
+    <h2>HAVE QUESTIONS?</h2>
+    <p>Contact the Montclair State University Men's Rugby Club to learn more or get involved.</p>
+    <div class="mt-4">
+      <a href="mailto:montclairmcrugby@gmail.com" class="btn btn-team">EMAIL THE CLUB</a>
+    </div>
+  </div>
+</section>
+
+
+<!-- =====================================================
+     FOOTER
+===================================================== -->
+
+<footer>
+
+  <div class="container">
+
+    <div class="row g-4">
+
+      <div class="col-md-6">
+
+        <div class="footer-brand">
+          MSU RUGBY CLUB
+        </div>
+
+        <p>
+          Montclair State University Men's Rugby Club
+        </p>
+
+        <p class="footer-small">
+          No experience necessary. Everyone is welcome.
+        </p>
+
+      </div>
+
+
+      <div class="col-md-6 footer-nav">
+
+        <a href="#home">
+          HOME
+        </a>
+
+        <a href="#schedule">
+          SCHEDULE
+        </a>
+
+        <a href="#roster">
+          ROSTER
+        </a>
+
+        <a href="#join">
+          JOIN
+        </a>
+
+        <a href="#media">
+          MEDIA
+        </a>
+
+      </div>
+
+    </div>
+
+
+    <hr>
+
+
+    <div class="footer-bottom">
+
+      <span>
+        © <span id="currentYear"></span> Montclair State University Men's Rugby Club
+      </span>
+
+      <span>
+        Built for the club.
+      </span>
+
+    </div>
+
+  </div>
+
+</footer>
+
+
+<!-- Bootstrap -->
+<script
+  src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/js/bootstrap.bundle.min.js"
+  integrity="sha384-FKyoEForCGlyvwx9Hj09JcYn3nv7wiPVlz7YYwJrWVcXK/BmnVDxM+D2scQbITxI"
+  crossorigin="anonymous">
+</script>
+
+<!-- Our JavaScript -->
+<script src="/script.js?v=render-public-content-fix-2"></script>
+
+</body>
+</html>
