@@ -331,7 +331,7 @@ def configure_app(app):
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Strict",
         SESSION_COOKIE_SECURE=secure_cookies,
-        PERMANENT_SESSION_LIFETIME=timedelta(hours=8)
+        PERMANENT_SESSION_LIFETIME=timedelta(minutes=30) #changed from hours to minutes, not a good idea to leave a session open for that long.
     )
 
 
@@ -406,7 +406,15 @@ def configure_extensions(app):
 
 
 # This is the security for the login registration
+
+#everytime admin clicks on something, the 300minute timer resets.
 def register_security(app):
+    @app.before_request
+    def refresh_session_timer():
+        if request.path.startswith("/api/admin/") and "admin_id" in session:
+            session.permanent = True
+            session.modified = True
+
     @app.before_request
     def require_api_key():
         if not request.path.startswith("/api/") or request.method == "OPTIONS":
@@ -648,6 +656,12 @@ def register_admin_routes(app, limiter):
         if current_admin() is None:
             return jsonify({"error": "Unauthorized"}), 401
 
+        #prevent fake IDS from hitting database
+        try:
+            uuid.UUID(submission_id)
+        except ValueError:
+            return jsonify({"error": "Invalid ID format"}), 400
+
         submission = db.session.get(RecruitmentSubmission, submission_id)
         if submission is None:
             return jsonify({"error": "Submission was not found"}), 404
@@ -705,6 +719,12 @@ def register_admin_routes(app, limiter):
     def admin_delete_event(event_id):
         if current_admin() is None:
             return jsonify({"error": "Unauthorized"}), 401
+        #prevent fake IDS from hitting database
+        try:
+            uuid.UUID(event_id)
+        except ValueError:
+            return jsonify({"error": "Invalid ID format"}), 400
+
         event = db.session.get(ScheduleEvent, event_id)
         if event is None:
             return jsonify({"error": "Event was not found"}), 404
@@ -842,6 +862,13 @@ def register_admin_routes(app, limiter):
     def admin_delete_season_record(record_id):
         if current_admin() is None:
             return jsonify({"error": "Unauthorized"}), 401
+        
+        #prevent fake IDs from hitting database
+        try:
+            uuid.UUID(record_id)
+        except ValueError:
+            return jsonify({"error": "Invalid ID format"}), 400
+        
         record = db.session.get(SeasonRecord, record_id)
         if record is None:
             return jsonify({"error": "Season record was not found"}), 404
@@ -1111,6 +1138,12 @@ def register_site_content_routes(app, limiter):
     @app.route("/api/admin/staff-profiles/<string:item_id>", methods=["PUT", "DELETE"])
     def admin_staff_profile_item(item_id):
         if not admin_required(): return jsonify({"error": "Unauthorized"}), 401
+
+        try:
+            uuid.UUID(item_id)
+        except ValueError:
+            return jsonify({"error": "Invalid ID format"}), 400
+        
         item = db.session.get(StaffProfile, item_id)
         if item is None: return jsonify({"error": "Profile not found"}), 404
         if request.method == "DELETE": db.session.delete(item); db.session.commit(); return jsonify({"message": "Deleted"})
@@ -1142,6 +1175,12 @@ def register_site_content_routes(app, limiter):
     @app.route("/api/admin/alumni/<string:item_id>", methods=["PUT", "DELETE"])
     def admin_alumni_item(item_id):
         if not admin_required(): return jsonify({"error": "Unauthorized"}), 401
+        
+        try:
+            uuid.UUID(item_id)
+        except ValueError:
+            return jsonify({"error": "Invalid ID format"}), 400
+
         item = db.session.get(AlumniProfile,item_id)
         if item is None: return jsonify({"error":"Alumni profile not found"}),404
         if request.method == "DELETE": db.session.delete(item); db.session.commit(); return jsonify({"message":"Deleted"})
@@ -1170,6 +1209,12 @@ def register_site_content_routes(app, limiter):
     @app.route("/api/admin/news/<string:item_id>", methods=["PUT", "DELETE"])
     def admin_news_item(item_id):
         if not admin_required():return jsonify({"error":"Unauthorized"}),401
+        
+        try:
+            uuid.UUID(item_id)
+        except ValueError:
+            return jsonify({"error": "Invalid ID format"}), 400
+        
         item=db.session.get(NewsArticle,item_id)
         if item is None:return jsonify({"error":"Article not found"}),404
         if request.method=="DELETE":db.session.delete(item);db.session.commit();return jsonify({"message":"Deleted"})

@@ -29,6 +29,16 @@ async function api(path, options = {}) {
   if (!response.ok) {
     const error = new Error(data.error || "Request failed");
     error.status = response.status;
+
+  //if session expired(401), redirect to login page
+  if (error.status === 401 && path!== "/api/admin/login" && path!== "/api/admin/me") {
+    showLogin();
+    const errorBox = document.getElementById("loginError");
+    if (errorBox) {
+      errorBox.textContent = "Session expired due to inactivity. Please log in again.";
+      errorBox.classList.remove("d-none");
+    }
+  }
     throw error;
   }
 
