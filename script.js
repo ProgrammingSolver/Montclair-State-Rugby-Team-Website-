@@ -334,6 +334,8 @@ function setupJoinForm() {
 
       window.location.href =
         `mailto:montclairmcrugby@gmail.com?subject=${subject}&body=${body}`;
+
+        clearJoinForm();
     } catch (error) {
       if (errorBox) {
         errorBox.textContent =
@@ -346,6 +348,18 @@ function setupJoinForm() {
       if (submitButton) submitButton.disabled = false;
     }
   });
+}
+
+function clearJoinForm() {
+  const form = document.getElementById("joinForm");
+  if (!form) return;
+  form.reset(); // clears name, email, position, experience, message
+
+  // Reset the character counter and warning
+  const counter = document.getElementById("messageCount");
+  const warning = document.getElementById("messageLimitWarning");
+  if (counter) counter.textContent = "0 / 300";
+  if (warning) warning.classList.add("d-none");
 }
 
 
