@@ -819,6 +819,8 @@ async function refreshManagedLists() {
   if (settings.status === 'fulfilled') {
     byId('logoUrl').value = settings.value.logo_url || '';
     byId('instagramUrl').value = settings.value.instagram_url || '';
+    byId('heroImageUrl').value = settings.value.hero_image_url || '';
+    byId('aboutImageUrl').value = settings.value.about_image_url || '';
     clearManagedError('settingsError');
   } else {
     showManagedError('settingsError', settings.reason);
@@ -888,7 +890,10 @@ byId('settingsForm').addEventListener('submit', async event => {
   const box = byId('settingsMessage');
   try {
     await api('/api/admin/site-settings', { method: 'PUT', body: JSON.stringify({
-      logo_url: byId('logoUrl').value, instagram_url: byId('instagramUrl').value
+      logo_url: byId('logoUrl').value,
+      instagram_url: byId('instagramUrl').value,
+      hero_image_url: byId('heroImageUrl').value,
+      about_image_url: byId('aboutImageUrl').value
     }) });
     box.textContent = 'Settings saved.';
     box.className = 'text-success mt-3';

@@ -916,6 +916,10 @@ a {
   font-size: 2.5rem;
 }
 
+.join-card .join-intro {
+  color: #000;
+}
+
 .join-card label {
   display: block;
 

@@ -16,10 +16,10 @@ Open the website at the Render service root and the admin panel at `/admin` on t
 
 ## Content management
 
-The admin panel manages multiple staff/player profiles, alumni profiles, news articles, the site logo URL, and the Instagram URL. Public content is read from `/api/staff-profiles`, `/api/alumni`, `/api/news`, and `/api/site-settings`. The frontend requests these same-origin paths directly.
+The admin panel manages multiple staff/player profiles, alumni profiles, news articles, the site logo URL, the Instagram URL, the homepage hero background image URL, and the About the Club photo URL. Public content is read from `/api/staff-profiles`, `/api/alumni`, `/api/news`, and `/api/site-settings`. The frontend requests these same-origin paths directly.
 
 The new tables are `staff_profile`, `alumni_profile`, `news_article`, and `site_setting`. `db.create_all()` creates missing tables but does not alter existing tables. Keep `CREATE_TABLES_ON_STARTUP=true` for the first successful deployment so these tables are created, then it can be disabled.
 
 ## Images
 
-New profile, alumni, news, and logo image fields accept image URLs. Use durable object storage or an image host such as Cloudinary for media. Render's temporary filesystem is not durable across deploys/restarts. Existing staff photo upload endpoints remain available but use the configured local upload directory.
+New profile, alumni, news, logo, homepage hero background, and About the Club photo fields accept image URLs. Use publicly accessible HTTPS URLs from durable object storage or an image host such as Cloudinary for media. Render's temporary filesystem is not durable across deploys/restarts. Existing staff photo upload endpoints remain available but use the configured local upload directory.

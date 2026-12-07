@@ -1230,8 +1230,11 @@ def register_site_content_routes(app, limiter):
         if request.method=="GET":return jsonify({x.SettingKey:x.SettingValue or "" for x in db.session.scalars(select(SiteSetting)).all()})
         data,error=request_object()
         if error:return error
-        for key in ("logo_url", "instagram_url"):
-            value=data.get(key, "")
+        for key in ("logo_url", "instagram_url", "hero_image_url", "about_image_url"):
+            # Ignore omitted optional keys so older admin clients do not erase them.
+            if key not in data:
+                continue
+            value=data[key]
             if not isinstance(value,str) or len(value)>500:return jsonify({"error":f"Invalid {key}"}),400
             item=db.session.get(SiteSetting,key)
             if item is None:item=SiteSetting(SettingKey=key);db.session.add(item)
