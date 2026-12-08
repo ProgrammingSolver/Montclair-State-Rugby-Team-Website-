@@ -629,10 +629,10 @@ def register_admin_routes(app, limiter):
             if admin:
                 admin.FailedLoginAttempts += 1
                 if admin.FailedLoginAttempts >= 5:
-                    admin.LockedUntil = datetime.now(timezone.utc) + timedelta(minutes=15)
+                    admin.LockedUntil = datetime.now(timezone.utc) + timedelta(seconds=30) #lock account for 30 seconds (TEST)
                     
                     db.session.commit()
-                    return jsonify({"error": "Too many failed attempts. Account locked for 15 minutes."}), 403
+                    return jsonify({"error": "Too many failed attempts. Account locked for 30 seconds (TEST)."}), 403
                 
                 db.session.commit()
             #generic error for 1-4 attempts or unknown email
