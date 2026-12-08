@@ -74,7 +74,6 @@ function showDashboard(email) {
   adminDashboard.classList.remove("d-none");
   loadEvents();
   loadSeasonRecords();
-  loadStaff();
   loadSubmissions(1);
   refreshManagedLists().catch(error => console.error(error));
 }
@@ -501,139 +500,6 @@ document.getElementById("seasonRecordForm").addEventListener("submit", async eve
 });
 
 
-/*STAFF*/
-
-function setStaffPhotoPreview(previewId, imageUrl) {
-  const preview = document.getElementById(previewId);
-  if (!preview) return;
-  if (imageUrl) {
-    preview.innerHTML = `<img src="${imageUrl}" alt="Staff photo" width="200" height="200">`;
-  } else {
-    preview.textContent = "MSU";
-  }
-}
-
-async function loadStaff() {
-  try {
-    const data = await api("/api/admin/staff");
-    document.getElementById("presidentName").value = data.PresidentName || "";
-    document.getElementById("coachName").value = data.CoachName || "";
-    document.getElementById("captainName").value = data.CaptainName || "";
-    setStaffPhotoPreview("presidentImagePreview", data.PresidentImage || "");
-    setStaffPhotoPreview("coachImagePreview", data.CoachImage || "");
-    setStaffPhotoPreview("captainImagePreview", data.CaptainImage || "");
-  } catch (error) {
-    if (error.status === 401) {
-      showLogin();
-    }
-  }
-}
-
-
-function currentStaffPayload() {
-  return {
-    PresidentName: document.getElementById("presidentName").value,
-    CoachName: document.getElementById("coachName").value,
-    CaptainName: document.getElementById("captainName").value
-  };
-}
-
-
-async function saveStaffRole(roleLabel, errorId, successId) {
-  const errorBox = document.getElementById(errorId);
-  const successBox = document.getElementById(successId);
-  errorBox.classList.add("d-none");
-  successBox.classList.add("d-none");
-
-  try {
-    await api("/api/admin/staff", {
-      method: "PUT",
-      body: JSON.stringify(currentStaffPayload())
-    });
-    showSuccess(successBox, `${roleLabel} saved.`);
-  } catch (error) {
-    if (error.status === 401) {
-      showLogin();
-      return;
-    }
-    showError(errorBox, error.message);
-  }
-}
-
-
-async function uploadStaffPhoto(role, fileInputId, previewId, errorId, successId) {
-  const errorBox = document.getElementById(errorId);
-  const successBox = document.getElementById(successId);
-  const fileInput = document.getElementById(fileInputId);
-  errorBox.classList.add("d-none");
-  successBox.classList.add("d-none");
-
-  if (!fileInput?.files?.length) {
-    showError(errorBox, "Choose a photo to upload first.");
-    return;
-  }
-
-  const formData = new FormData();
-  formData.append("image", fileInput.files[0]);
-
-  try {
-    const headers = {};
-    if (csrfToken) {
-      headers["X-CSRF-Token"] = csrfToken;
-    }
-    const response = await fetch(`/api/admin/staff/${role}/image`, {
-      method: "POST",
-      credentials: "same-origin",
-      headers,
-      body: formData
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const error = new Error(data.error || "Upload failed");
-      error.status = response.status;
-      throw error;
-    }
-    setStaffPhotoPreview(previewId, data.imageUrl || "");
-    fileInput.value = "";
-    showSuccess(successBox, "Photo uploaded.");
-  } catch (error) {
-    if (error.status === 401) {
-      showLogin();
-      return;
-    }
-    showError(errorBox, error.message);
-  }
-}
-
-
-document.getElementById("presidentForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  await saveStaffRole("President", "presidentError", "presidentSuccess");
-});
-
-document.getElementById("coachForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  await saveStaffRole("Coach", "coachError", "coachSuccess");
-});
-
-document.getElementById("captainForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  await saveStaffRole("Captain", "captainError", "captainSuccess");
-});
-
-document.getElementById("presidentImageUpload").addEventListener("click", () => {
-  uploadStaffPhoto("president", "presidentImage", "presidentImagePreview", "presidentError", "presidentSuccess");
-});
-
-document.getElementById("coachImageUpload").addEventListener("click", () => {
-  uploadStaffPhoto("coach", "coachImage", "coachImagePreview", "coachError", "coachSuccess");
-});
-
-document.getElementById("captainImageUpload").addEventListener("click", () => {
-  uploadStaffPhoto("captain", "captainImage", "captainImagePreview", "captainError", "captainSuccess");
-});
-
-
 /*SUBMISSIONS*/
 
 function renderSubmissions(data) {
@@ -767,6 +633,8 @@ document.getElementById("nextPage").addEventListener("click", () => loadSubmissi
 
 let editingNewsId = null;
 let newsArticles = [];
+let editingProfileId = null;
+let staffProfiles = [];
 
 function byId(id) {
   return document.getElementById(id);
@@ -780,6 +648,9 @@ function renderManagedRows(items, key, label) {
       <div class="d-flex gap-2 flex-shrink-0">
         ${key === 'ArticleID'
           ? `<button class="btn btn-sm btn-outline-primary" type="button" data-edit-news="${escapeAdmin(item[key])}">Edit</button>`
+          : ''}
+        ${key === 'ProfileID'
+          ? `<button class="btn btn-sm btn-outline-primary" type="button" data-edit-profile="${escapeAdmin(item[key])}">Edit</button>`
           : ''}
         <button class="btn btn-sm btn-outline-danger" type="button"
           data-delete="${key}" data-id="${escapeAdmin(item[key])}">Delete</button>
@@ -807,6 +678,7 @@ async function loadManagedSection(path, listId, errorId, collectionName, key, la
     const data = await api(path);
     const items = Array.isArray(data[collectionName]) ? data[collectionName] : [];
     if (collectionName === 'articles') newsArticles = items;
+    if (collectionName === 'profiles') staffProfiles = items;
     byId(listId).innerHTML = renderManagedRows(items, key, label);
     return data;
   } catch (error) {
@@ -849,17 +721,48 @@ async function deleteManaged(type, id) {
   return true;
 }
 
+function resetProfileForm() {
+  editingProfileId = null;
+  byId('profileForm').reset();
+  byId('profileId').value = '';
+  byId('profileOrder').value = '0';
+  byId('profileSubmitButton').textContent = 'Add Profile';
+  byId('profileCancelEdit').classList.add('d-none');
+}
+
+function startProfileEdit(profile) {
+  editingProfileId = profile.ProfileID;
+  byId('profileId').value = profile.ProfileID;
+  byId('profileName').value = profile.Name || '';
+  byId('profileRole').value = profile.Role || 'player';
+  byId('profilePosition').value = profile.Position || '';
+  byId('profileEmail').value = profile.Email || '';
+  byId('profileImage').value = profile.ImageURL || '';
+  byId('profileOrder').value = profile.SortOrder ?? 0;
+  byId('profileSubmitButton').textContent = 'Save Changes';
+  byId('profileCancelEdit').classList.remove('d-none');
+  byId('admin-profiles').scrollIntoView({ behavior: 'smooth' });
+}
+
+byId('profileCancelEdit').addEventListener('click', resetProfileForm);
+
 byId('profileForm').addEventListener('submit', async event => {
   event.preventDefault();
   clearManagedError('profilesAdminError');
+  const payload = {
+    Name: byId('profileName').value, Role: byId('profileRole').value,
+    Position: byId('profilePosition').value, Email: byId('profileEmail').value,
+    ImageURL: byId('profileImage').value, SortOrder: byId('profileOrder').value
+  };
   try {
-    await api('/api/admin/staff-profiles', { method: 'POST', body: JSON.stringify({
-      Name: byId('profileName').value, Role: byId('profileRole').value,
-      Position: byId('profilePosition').value, Email: byId('profileEmail').value,
-      ImageURL: byId('profileImage').value, SortOrder: byId('profileOrder').value
-    }) });
-    event.target.reset();
-    byId('profileOrder').value = '0';
+    if (editingProfileId) {
+      await api(`/api/admin/staff-profiles/${encodeURIComponent(editingProfileId)}`, {
+        method: 'PUT', body: JSON.stringify(payload)
+      });
+    } else {
+      await api('/api/admin/staff-profiles', { method: 'POST', body: JSON.stringify(payload) });
+    }
+    resetProfileForm();
     await refreshManagedLists();
   } catch (error) { showManagedError('profilesAdminError', error); }
 });
@@ -939,6 +842,13 @@ byId('settingsForm').addEventListener('submit', async event => {
 });
 
 document.addEventListener('click', event => {
+  const button = event.target.closest('button[data-edit-profile]');
+  if (!button) return;
+  const profile = staffProfiles.find(p => String(p.ProfileID) === button.dataset.editProfile);
+  if (profile) startProfileEdit(profile);
+});
+
+document.addEventListener('click', event => {
   const button = event.target.closest('button[data-edit-news]');
   if (!button) return;
   const article = newsArticles.find(a => String(a.ArticleID) === button.dataset.editNews);
@@ -953,6 +863,7 @@ document.addEventListener('click', async event => {
   try {
     const deleted = await deleteManaged(type, button.dataset.id);
     if (deleted && type === 'news' && String(editingNewsId) === button.dataset.id) resetNewsForm();
+    if (deleted && type === 'staff-profiles' && String(editingProfileId) === button.dataset.id) resetProfileForm();
   }
   catch (error) { alert(error.message); }
 });

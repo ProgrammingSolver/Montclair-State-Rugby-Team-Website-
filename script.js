@@ -443,17 +443,39 @@ async function loadSiteContent() {
     alumni.innerHTML = "<p class='text-muted'>Alumni profiles are temporarily unavailable.</p>";
   }
 
-  const news = document.getElementById("newsList");
+   const news = document.getElementById("newsList");
   if (newsResult.status === "fulfilled" && news) {
-    news.innerHTML = (newsResult.value.articles || []).map(article => {
+    news.innerHTML = (newsResult.value.articles || []).map((article, index) => {
       const imageUrl = safeHttpsUrl(article.ImageURL);
       const dateLabel = article.CreatedAt
         ? new Date(article.CreatedAt).toLocaleDateString()
         : "CLUB NEWS";
+      const summary = article.Summary || "";
+      const body = article.Body || "";
+      const bodyId = `newsBody${index}`;
+
+      let textHtml = "";
+      if (summary) {
+        textHtml += `<p>${escapeHtml(summary)}</p>`;
+      }
+      if (body && summary) {
+        textHtml += `<div class="collapse" id="${bodyId}"><p style="white-space: pre-line;">${escapeHtml(body)}</p></div>
+          <a class="news-read-more" data-bs-toggle="collapse" href="#${bodyId}" role="button" aria-expanded="false" aria-controls="${bodyId}">Read more</a>`;
+      } else if (body) {
+        textHtml += `<p style="white-space: pre-line;">${escapeHtml(body)}</p>`;
+      }
+
       return `<div class="col-md-6"><article class="featured-news">${imageUrl
         ? `<img class="news-image" src="${escapeHtml(imageUrl)}" alt="${escapeHtml(article.Title)}" loading="lazy">` : ""
-      }<div class="news-content"><span class="news-date">${escapeHtml(dateLabel)}</span><h3>${escapeHtml(article.Title)}</h3><p>${escapeHtml(article.Summary || article.Body)}</p></div></article></div>`;
+      }<div class="news-content"><span class="news-date">${escapeHtml(dateLabel)}</span><h3>${escapeHtml(article.Title)}</h3>${textHtml}</div></article></div>`;
     }).join("") || "<p class='text-muted'>No news articles have been posted yet.</p>";
+
+    news.querySelectorAll(".news-read-more").forEach(link => {
+      const target = document.querySelector(link.getAttribute("href"));
+      if (!target) return;
+      target.addEventListener("show.bs.collapse", () => { link.textContent = "Show less"; });
+      target.addEventListener("hide.bs.collapse", () => { link.textContent = "Read more"; });
+    });
   } else if (news) {
     console.error("Unable to load news:", newsResult.reason);
     news.innerHTML = "<p class='text-muted'>News is temporarily unavailable.</p>";
