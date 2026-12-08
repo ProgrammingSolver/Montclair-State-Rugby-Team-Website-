@@ -1731,3 +1731,61 @@ footer hr {
   object-fit: cover;
   display: block;
 }
+
+.contact-email {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 25px;
+    margin: 20px auto;
+    max-width: 450px;
+    background-color: #171717;
+    border: 1px solid #b5121b;
+    border-radius: 10px;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.contact-email h3 {
+    margin: 0;
+    color: #ffffff;
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+
+.contact-email-link {
+    color: #e32636;
+    font-size: 1.1rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.2s ease, text-decoration 0.2s ease;
+}
+
+.contact-email-link:hover {
+    color: #ffffff;
+    text-decoration: underline;
+}
+
+.contact-email-link:focus-visible {
+    outline: 2px solid #e32636;
+    outline-offset: 4px;
+    border-radius: 3px;
+}
+
+@media (max-width: 600px) {
+    .contact-email {
+        width: calc(100% - 40px);
+        padding: 20px;
+    }
+
+    .contact-email h3 {
+        font-size: 1.2rem;
+    }
+
+    .contact-email-link {
+        font-size: 1rem;
+        overflow-wrap: anywhere;
+    }
+}

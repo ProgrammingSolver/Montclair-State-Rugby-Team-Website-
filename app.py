@@ -5,6 +5,8 @@ import secrets
 import uuid
 from datetime import date, timedelta
 
+from urllib.parse import urlsplit
+
 import click
 from flask import Flask, jsonify, render_template, request, send_from_directory, session, g
 from flask_cors import CORS
@@ -89,6 +91,65 @@ def csv_env(name, default):
 def column_max_length(model, column_name):
     column = model.__table__.columns.get(column_name)
     return getattr(getattr(column, "type", None), "length", None)
+from urllib.parse import urlsplit
+import ipaddress
+import re
+
+
+def validate_url(value, field_name="URL", required=False, allowed_domains=None):
+    if value in (None, ""):
+        if required:
+            return None, f"{field_name} is required"
+        return None, None
+
+    if not isinstance(value, str):
+        return None, f"{field_name} must be a valid URL"
+
+    value = value.strip()
+
+    if len(value) > 500:
+        return None, f"{field_name} must not exceed 500 characters"
+
+    if any(ord(char) < 32 or char.isspace() for char in value):
+        return None, f"{field_name} contains invalid characters"
+
+    try:
+        parsed = urlsplit(value)
+        hostname = parsed.hostname
+
+        if (
+            parsed.scheme.lower() != "https"
+            or not hostname
+            or not parsed.netloc
+            or parsed.username
+            or parsed.password
+        ):
+            return None, f"{field_name} must be a valid HTTPS URL"
+
+        if parsed.port is not None and not 1 <= parsed.port <= 65535:
+            return None, f"{field_name} has an invalid port"
+
+        try:
+            ipaddress.ip_address(hostname)
+            return None, f"{field_name} cannot use an IP address"
+        except ValueError:
+            pass
+
+        if not re.fullmatch(r"[A-Za-z0-9.-]+", hostname):
+            return None, f"{field_name} has an invalid hostname"
+
+        if allowed_domains:
+            hostname = hostname.lower().rstrip(".")
+            if not any(
+                hostname == domain or hostname.endswith("." + domain)
+                for domain in allowed_domains
+            ):
+                return None, f"{field_name} uses an unsupported domain"
+
+    except ValueError:
+        return None, f"{field_name} is not a valid URL"
+
+    return value, None
 
 # This validates a string, making sure that it is a valid string within the required length and having necessary data.
 def validate_string(value, field_name, required=False, max_length=None):
@@ -1122,18 +1183,64 @@ def register_site_content_routes(app, limiter):
 
     @app.route("/api/admin/staff-profiles", methods=["GET", "POST"])
     def admin_staff_profiles():
-        if not admin_required(): return jsonify({"error": "Unauthorized"}), 401
+        if not admin_required():
+            return jsonify({"error": "Unauthorized"}), 401
+
         if request.method == "GET":
-            items = db.session.scalars(select(StaffProfile).order_by(StaffProfile.Role, StaffProfile.SortOrder, StaffProfile.Name)).all()
-            return jsonify({"profiles": [serialize_profile(x) for x in items]})
+            items = db.session.scalars(
+                select(StaffProfile).order_by(
+                    StaffProfile.Role,
+                    StaffProfile.SortOrder,
+                    StaffProfile.Name
+                )
+            ).all()
+
+            return jsonify({
+                "profiles": [serialize_profile(item) for item in items]
+            })
+
         data, error = request_object()
-        if error: return error
+        if error:
+            return error
+
         try:
-            name = clean_text(data, "Name", 100, True); role = clean_text(data, "Role", 30, True)
-            if role not in {"president", "coach", "captain", "player"}: raise ValueError("Role must be president, coach, captain, or player")
-            item = StaffProfile(ProfileID=str(uuid.uuid4()), Name=name, Role=role, Email=clean_text(data,"Email",254), Position=clean_text(data,"Position",100), ImageURL=clean_text(data,"ImageURL",500), SortOrder=int(data.get("SortOrder") or 0))
-            db.session.add(item); db.session.commit(); return jsonify(serialize_profile(item)), 201
-        except (ValueError, TypeError) as exc: return jsonify({"error": str(exc)}), 400
+            name = clean_text(data, "Name", 100, True)
+            role = clean_text(data, "Role", 30, True)
+
+            if role not in {"president", "coach", "captain", "player"}:
+                raise ValueError(
+                    "Role must be president, coach, captain, or player"
+                )
+
+            email = clean_text(data, "Email", 254)
+            position = clean_text(data, "Position", 100)
+
+            image_url = validate_image_or_url(
+                clean_text(data, "ImageURL", 500),
+                "ImageURL",
+                allow_local=True
+            )
+
+            sort_order = int(data.get("SortOrder") or 0)
+
+            item = StaffProfile(
+                ProfileID=str(uuid.uuid4()),
+                Name=name,
+                Role=role,
+                Email=email,
+                Position=position,
+                ImageURL=image_url,
+                SortOrder=sort_order
+            )
+
+            db.session.add(item)
+            db.session.commit()
+
+            return jsonify(serialize_profile(item)), 201
+
+        except (ValueError, TypeError) as exc:
+            db.session.rollback()
+            return jsonify({"error": str(exc)}), 400
 
     @app.route("/api/admin/staff-profiles/<string:item_id>", methods=["PUT", "DELETE"])
     def admin_staff_profile_item(item_id):
@@ -1226,17 +1333,47 @@ def register_site_content_routes(app, limiter):
 
     @app.route("/api/admin/site-settings", methods=["GET", "PUT"])
     def admin_site_settings():
-        if not admin_required():return jsonify({"error":"Unauthorized"}),401
-        if request.method=="GET":return jsonify({x.SettingKey:x.SettingValue or "" for x in db.session.scalars(select(SiteSetting)).all()})
-        data,error=request_object()
-        if error:return error
-        for key in ("logo_url", "instagram_url"):
-            value=data.get(key, "")
-            if not isinstance(value,str) or len(value)>500:return jsonify({"error":f"Invalid {key}"}),400
-            item=db.session.get(SiteSetting,key)
-            if item is None:item=SiteSetting(SettingKey=key);db.session.add(item)
-            item.SettingValue=value.strip()
-        db.session.commit();return jsonify({x.SettingKey:x.SettingValue or "" for x in db.session.scalars(select(SiteSetting)).all()})
+        if not admin_required():
+            return jsonify({"error": "Unauthorized"}), 401
+        if request.method == "GET":
+            return jsonify({
+                x.SettingKey: x.SettingValue or ""
+                for x in db.session.scalars(select(SiteSetting)).all()
+            })
+
+        data, error = request_object()
+        if error:
+            return error
+
+        validated_values = {}
+
+        raw_logo = data.get("logo_url", "")
+        if not isinstance(raw_logo, str) or len(raw_logo) > 500:
+            return jsonify({"error": "Invalid logo_url"}), 400
+        validated_values["logo_url"] = raw_logo.strip()
+
+        instagram_url, instagram_error = validate_url(
+            data.get("instagram_url", ""),
+            field_name="Instagram URL",
+            required=False,
+            allowed_domains={"instagram.com"},
+        )
+        if instagram_error:
+            return jsonify({"error": instagram_error}), 400
+        validated_values["instagram_url"] = instagram_url or ""
+
+        for key, value in validated_values.items():
+            item = db.session.get(SiteSetting, key)
+            if item is None:
+                item = SiteSetting(SettingKey=key)
+                db.session.add(item)
+            item.SettingValue = value
+
+        db.session.commit()
+        return jsonify({
+            x.SettingKey: x.SettingValue or ""
+            for x in db.session.scalars(select(SiteSetting)).all()
+        })
 
     @app.get("/api/site-settings")
     def public_site_settings():
