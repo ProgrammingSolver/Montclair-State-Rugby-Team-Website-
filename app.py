@@ -3,7 +3,7 @@ import os
 import re
 import secrets
 import uuid
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime, timezone
 
 import click
 from flask import Flask, jsonify, render_template, request, send_from_directory, session, g
@@ -610,9 +610,39 @@ def register_admin_routes(app, limiter):
         admin = db.session.scalar(
             select(AdminAccount).where(AdminAccount.Email == email.strip().lower())
         )
+
+        #check if account is locked
+        if admin and admin.LockedUntil:
+            if admin.LockedUntil.replace(tzinfo=timezone.utc) > datetime.now(timezone.utc):
+                return jsonify({"error": "Account is locked due to too many attempts. Please try again later."}), 403
+            else:
+                #unlock account if lock time has passed
+                admin.LockedUntil = None
+                admin.FailedLoginAttempts = 0
+                db.session.commit()
+
+        #verify password
         password_hash = admin.PasswordHash if admin else dummy_password_hash
+
         if not check_password_hash(password_hash, password) or admin is None:
+            #handle failed login attempt
+            if admin:
+                admin.FailedLoginAttempts += 1
+                if admin.FailedLoginAttempts >= 5:
+                    admin.LockedUntil = datetime.now(timezone.utc) + timedelta(seconds=30) #lock account for 30 seconds (TEST)
+                    
+                    db.session.commit()
+                    return jsonify({"error": "Too many failed attempts. Account locked for 30 seconds (TEST)."}), 403
+                
+                db.session.commit()
+            #generic error for 1-4 attempts or unknown email
             return jsonify({"error": "Invalid email or password"}), 401
+
+        #handle successful login (resetting counters)
+        if admin.FailedLoginAttempts > 0 or admin.LockedUntil is not None:
+            admin.FailedLoginAttempts = 0
+            admin.LockedUntil = None
+            db.session.commit()
 
         session.clear()
         session.permanent = True
@@ -1230,8 +1260,11 @@ def register_site_content_routes(app, limiter):
         if request.method=="GET":return jsonify({x.SettingKey:x.SettingValue or "" for x in db.session.scalars(select(SiteSetting)).all()})
         data,error=request_object()
         if error:return error
-        for key in ("logo_url", "instagram_url"):
-            value=data.get(key, "")
+        for key in ("logo_url", "instagram_url", "hero_image_url", "about_image_url"):
+            # Ignore omitted optional keys so older admin clients do not erase them.
+            if key not in data:
+                continue
+            value=data[key]
             if not isinstance(value,str) or len(value)>500:return jsonify({"error":f"Invalid {key}"}),400
             item=db.session.get(SiteSetting,key)
             if item is None:item=SiteSetting(SettingKey=key);db.session.add(item)
