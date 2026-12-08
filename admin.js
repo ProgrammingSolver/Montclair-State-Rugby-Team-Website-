@@ -765,6 +765,9 @@ document.getElementById("nextPage").addEventListener("click", () => loadSubmissi
 
 /* SITE CONTENT MANAGEMENT */
 
+let editingNewsId = null;
+let newsArticles = [];
+
 function byId(id) {
   return document.getElementById(id);
 }
@@ -774,8 +777,13 @@ function renderManagedRows(items, key, label) {
   return items.map(item => `
     <div class="d-flex justify-content-between align-items-center gap-3 border rounded p-2 mb-2">
       <span>${label(item)}</span>
-      <button class="btn btn-sm btn-outline-danger flex-shrink-0" type="button"
-        data-delete="${key}" data-id="${escapeAdmin(item[key])}">Delete</button>
+      <div class="d-flex gap-2 flex-shrink-0">
+        ${key === 'ArticleID'
+          ? `<button class="btn btn-sm btn-outline-primary" type="button" data-edit-news="${escapeAdmin(item[key])}">Edit</button>`
+          : ''}
+        <button class="btn btn-sm btn-outline-danger" type="button"
+          data-delete="${key}" data-id="${escapeAdmin(item[key])}">Delete</button>
+      </div>
     </div>`).join('');
 }
 
@@ -798,6 +806,7 @@ async function loadManagedSection(path, listId, errorId, collectionName, key, la
   try {
     const data = await api(path);
     const items = Array.isArray(data[collectionName]) ? data[collectionName] : [];
+    if (collectionName === 'articles') newsArticles = items;
     byId(listId).innerHTML = renderManagedRows(items, key, label);
     return data;
   } catch (error) {
@@ -819,6 +828,8 @@ async function refreshManagedLists() {
   if (settings.status === 'fulfilled') {
     byId('logoUrl').value = settings.value.logo_url || '';
     byId('instagramUrl').value = settings.value.instagram_url || '';
+    byId('heroImageUrl').value = settings.value.hero_image_url || '';
+    byId('aboutImageUrl').value = settings.value.about_image_url || '';
     clearManagedError('settingsError');
   } else {
     showManagedError('settingsError', settings.reason);
@@ -834,9 +845,10 @@ function escapeAdmin(value) {
 }
 
 async function deleteManaged(type, id) {
-  if (!confirm('Delete this item? This cannot be undone.')) return;
+  if (!confirm('Delete this item? This cannot be undone.')) return false;
   await api(`/api/admin/${type}/${encodeURIComponent(id)}`, { method: 'DELETE' });
   await refreshManagedLists();
+  return true;
 }
 
 byId('profileForm').addEventListener('submit', async event => {
@@ -868,17 +880,47 @@ byId('alumniForm').addEventListener('submit', async event => {
   } catch (error) { showManagedError('alumniAdminError', error); }
 });
 
+function resetNewsForm() {
+  editingNewsId = null;
+  byId('newsForm').reset();
+  byId('newsId').value = '';
+  byId('newsPublished').checked = true;
+  byId('newsSubmitButton').textContent = 'Publish Article';
+  byId('newsCancelEdit').classList.add('d-none');
+}
+
+function startNewsEdit(article) {
+  editingNewsId = article.ArticleID;
+  byId('newsId').value = article.ArticleID;
+  byId('newsTitle').value = article.Title || '';
+  byId('newsImage').value = article.ImageURL || '';
+  byId('newsSummary').value = article.Summary || '';
+  byId('newsBody').value = article.Body || '';
+  byId('newsPublished').checked = !!article.Published;
+  byId('newsSubmitButton').textContent = 'Save Changes';
+  byId('newsCancelEdit').classList.remove('d-none');
+  byId('admin-news').scrollIntoView({ behavior: 'smooth' });
+}
+
+byId('newsCancelEdit').addEventListener('click', resetNewsForm);
+
 byId('newsForm').addEventListener('submit', async event => {
   event.preventDefault();
   clearManagedError('newsAdminError');
+  const payload = {
+    Title: byId('newsTitle').value, Summary: byId('newsSummary').value,
+    Body: byId('newsBody').value, ImageURL: byId('newsImage').value,
+    Published: byId('newsPublished').checked
+  };
   try {
-    await api('/api/admin/news', { method: 'POST', body: JSON.stringify({
-      Title: byId('newsTitle').value, Summary: byId('newsSummary').value,
-      Body: byId('newsBody').value, ImageURL: byId('newsImage').value,
-      Published: byId('newsPublished').checked
-    }) });
-    event.target.reset();
-    byId('newsPublished').checked = true;
+    if (editingNewsId) {
+      await api(`/api/admin/news/${encodeURIComponent(editingNewsId)}`, {
+        method: 'PUT', body: JSON.stringify(payload)
+      });
+    } else {
+      await api('/api/admin/news', { method: 'POST', body: JSON.stringify(payload) });
+    }
+    resetNewsForm();
     await refreshManagedLists();
   } catch (error) { showManagedError('newsAdminError', error); }
 });
@@ -888,7 +930,10 @@ byId('settingsForm').addEventListener('submit', async event => {
   const box = byId('settingsMessage');
   try {
     await api('/api/admin/site-settings', { method: 'PUT', body: JSON.stringify({
-      logo_url: byId('logoUrl').value, instagram_url: byId('instagramUrl').value
+      logo_url: byId('logoUrl').value,
+      instagram_url: byId('instagramUrl').value,
+      hero_image_url: byId('heroImageUrl').value,
+      about_image_url: byId('aboutImageUrl').value
     }) });
     box.textContent = 'Settings saved.';
     box.className = 'text-success mt-3';
@@ -898,12 +943,22 @@ byId('settingsForm').addEventListener('submit', async event => {
   }
 });
 
+document.addEventListener('click', event => {
+  const button = event.target.closest('button[data-edit-news]');
+  if (!button) return;
+  const article = newsArticles.find(a => String(a.ArticleID) === button.dataset.editNews);
+  if (article) startNewsEdit(article);
+});
+
 document.addEventListener('click', async event => {
   const button = event.target.closest('button[data-delete]');
   if (!button) return;
   const type = { ProfileID: 'staff-profiles', AlumniID: 'alumni', ArticleID: 'news' }[button.dataset.delete];
   if (!type) return;
-  try { await deleteManaged(type, button.dataset.id); }
+  try {
+    const deleted = await deleteManaged(type, button.dataset.id);
+    if (deleted && type === 'news' && String(editingNewsId) === button.dataset.id) resetNewsForm();
+  }
   catch (error) { alert(error.message); }
 });
 
