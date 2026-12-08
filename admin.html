@@ -381,11 +381,184 @@
 
 
 
-  <section id="admin-profiles" class="py-5 bg-light"><div class="container"><div class="section-heading text-center mb-4"><span class="section-kicker">TEAM</span><h2>ROSTER & LEADERSHIP PROFILES</h2><p class="lead">Add multiple coaches, presidents, captains, and players. Use an image URL for a profile photo.</p></div><div class="admin-panel-card p-4 mb-3"><form id="profileForm"><div class="row g-3"><div class="col-md-3"><label class="form-label" for="profileName">Name</label><input class="form-control" id="profileName" required maxlength="100"></div><div class="col-md-2"><label class="form-label" for="profileRole">Role</label><select class="form-select" id="profileRole"><option value="player">Player</option><option value="coach">Coach</option><option value="president">President</option><option value="captain">Captain</option></select></div><div class="col-md-3"><label class="form-label" for="profilePosition">Position / Title</label><input class="form-control" id="profilePosition" maxlength="100"></div><div class="col-md-4"><label class="form-label" for="profileEmail">Email</label><input type="email" class="form-control" id="profileEmail" maxlength="254"></div><div class="col-md-8"><label class="form-label" for="profileImage">Photo URL</label><input type="url" class="form-control" id="profileImage" maxlength="500" placeholder="https://..."></div><div class="col-md-2"><label class="form-label" for="profileOrder">Display order</label><input type="number" class="form-control" id="profileOrder" value="0"></div><div class="col-md-2 d-flex align-items-end"><button class="btn btn-team w-100" type="submit">Add Profile</button></div></div></form></div><div id="profilesAdminError" class="alert alert-danger d-none mb-3" role="alert"></div><div id="profilesAdminList"></div></div></section>
-  <section id="admin-alumni" class="py-5"><div class="container"><div class="section-heading text-center mb-4"><span class="section-kicker">FORMER PLAYERS</span><h2>ALUMNI</h2></div><div class="admin-panel-card p-4 mb-3"><form id="alumniForm"><div class="row g-3"><div class="col-md-3"><label class="form-label" for="alumniName">Name</label><input class="form-control" id="alumniName" required maxlength="100"></div><div class="col-md-2"><label class="form-label" for="alumniYear">Graduation year</label><input class="form-control" id="alumniYear" maxlength="10"></div><div class="col-md-3"><label class="form-label" for="alumniPosition">Position</label><input class="form-control" id="alumniPosition" maxlength="100"></div><div class="col-md-4"><label class="form-label" for="alumniImage">Photo URL</label><input type="url" class="form-control" id="alumniImage" maxlength="500"></div><div class="col-12"><label class="form-label" for="alumniBio">Bio</label><textarea class="form-control" id="alumniBio" maxlength="1000"></textarea></div><div class="col-12"><button class="btn btn-team" type="submit">Add Alumni</button></div></div></form></div><div id="alumniAdminError" class="alert alert-danger d-none mb-3" role="alert"></div><div id="alumniAdminList"></div></div></section>
-  <section id="admin-news" class="py-5 bg-light"><div class="container"><div class="section-heading text-center mb-4"><span class="section-kicker">ANNOUNCEMENTS</span><h2>NEWS MANAGEMENT</h2></div><div class="admin-panel-card p-4 mb-3"><form id="newsForm"><input type="hidden" id="newsId" value=""><div class="row g-3"><div class="col-md-6"><label class="form-label" for="newsTitle">Title</label><input class="form-control" id="newsTitle" required maxlength="160"></div><div class="col-md-6"><label class="form-label" for="newsImage">Image URL</label><input type="url" class="form-control" id="newsImage" maxlength="500"></div><div class="col-12"><label class="form-label" for="newsSummary">Summary</label><input class="form-control" id="newsSummary" maxlength="500"></div><div class="col-12"><label class="form-label" for="newsBody">Article text</label><textarea class="form-control" id="newsBody" rows="4" maxlength="10000"></textarea></div><div class="col-12 form-check ms-2"><input class="form-check-input" type="checkbox" id="newsPublished" checked><label class="form-check-label" for="newsPublished">Published on website</label></div><div class="col-12 d-flex gap-2"><button class="btn btn-team" type="submit" id="newsSubmitButton">Publish Article</button><button class="btn btn-outline-secondary d-none" type="button" id="newsCancelEdit">Cancel Edit</button></div></div></form></div><div id="newsAdminError" class="alert alert-danger d-none mb-3" role="alert"></div><div id="newsAdminList"></div></div></section>
-  <section id="admin-news" class="py-5 bg-light"><div class="container"><div class="section-heading text-center mb-4"><span class="section-kicker">ANNOUNCEMENTS</span><h2>NEWS MANAGEMENT</h2></div><div class="admin-panel-card p-4 mb-3"><form id="newsForm"><div class="row g-3"><div class="col-md-6"><label class="form-label" for="newsTitle">Title</label><input class="form-control" id="newsTitle" required maxlength="160"></div><div class="col-md-6"><label class="form-label" for="newsImage">Image URL</label><input type="url" class="form-control" id="newsImage" maxlength="500"></div><div class="col-12"><label class="form-label" for="newsSummary">Summary</label><input class="form-control" id="newsSummary" maxlength="500"></div><div class="col-12"><label class="form-label" for="newsBody">Article text</label><textarea class="form-control" id="newsBody" rows="4" maxlength="10000"></textarea></div><div class="col-12 form-check ms-2"><input class="form-check-input" type="checkbox" id="newsPublished" checked><label class="form-check-label" for="newsPublished">Published on website</label></div><div class="col-12"><button class="btn btn-team" type="submit">Publish Article</button></div></div></form></div><div id="newsAdminError" class="alert alert-danger d-none mb-3" role="alert"></div><div id="newsAdminList"></div></div></section>
-  <section id="admin-settings" class="py-5"><div class="container"><div class="section-heading text-center mb-4"><span class="section-kicker">WEBSITE</span><h2>SITE SETTINGS</h2><p class="lead">Update the logo, social link, and homepage photos.</p></div><div class="admin-panel-card p-4"><form id="settingsForm"><div class="mb-3"><label class="form-label" for="logoUrl">Logo image URL</label><input type="url" class="form-control" id="logoUrl" maxlength="500" placeholder="https://..."></div><div class="mb-3"><label class="form-label" for="instagramUrl">Instagram URL</label><input type="url" class="form-control" id="instagramUrl" maxlength="500" placeholder="https://www.instagram.com/..."></div><hr><div class="mb-3"><label class="form-label" for="heroImageUrl">Hero background image URL</label><input type="url" class="form-control" id="heroImageUrl" maxlength="500" placeholder="https://..."><div class="form-text">Leave blank to keep the current default hero image.</div></div><div class="mb-3"><label class="form-label" for="aboutImageUrl">About the Club photo URL</label><input type="url" class="form-control" id="aboutImageUrl" maxlength="500" placeholder="https://..."><div class="form-text">Leave blank to keep the existing placeholder.</div></div><button class="btn btn-team" type="submit">Save Site Settings</button></form><div id="settingsError" class="alert alert-danger d-none mt-3" role="alert"></div><div id="settingsMessage" class="mt-3" aria-live="polite"></div></div></div></section>
+  <!-- ROSTER PROFILES -->
+  <section id="admin-profiles" class="py-5 bg-light">
+    <div class="container">
+      <div class="section-heading text-center mb-4">
+        <span class="section-kicker">TEAM</span>
+        <h2>ROSTER &amp; LEADERSHIP PROFILES</h2>
+        <p class="lead">Add coaches, presidents, captains, and players. Upload a photo directly from your device.</p>
+      </div>
+
+      <div class="admin-panel-card p-4 mb-3">
+        <form id="profileForm" enctype="multipart/form-data">
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label class="form-label" for="profileName">Name</label>
+              <input class="form-control" id="profileName" required maxlength="100">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label" for="profileRole">Role</label>
+              <select class="form-select" id="profileRole">
+                <option value="player">Player</option>
+                <option value="coach">Coach</option>
+                <option value="president">President</option>
+                <option value="captain">Captain</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="profilePosition">Position / Title</label>
+              <input class="form-control" id="profilePosition" maxlength="100">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="profileEmail">Email</label>
+              <input type="email" class="form-control" id="profileEmail" maxlength="254">
+            </div>
+            <div class="col-md-8">
+              <label class="form-label" for="profileImage">Profile Photo</label>
+              <input type="file" class="form-control" id="profileImage" accept="image/png,image/jpeg,image/webp">
+              <div class="form-text">JPG, PNG, or WEBP. Maximum upload size: 12 MB.</div>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label" for="profileOrder">Display order</label>
+              <input type="number" class="form-control" id="profileOrder" value="0" step="1">
+            </div>
+            <div class="col-md-2 d-flex align-items-end">
+              <button class="btn btn-team w-100" type="submit">Add Profile</button>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div id="profilesAdminError" class="alert alert-danger d-none mb-3" role="alert"></div>
+      <div id="profilesAdminList"></div>
+    </div>
+  </section>
+
+  <!-- ALUMNI -->
+  <section id="admin-alumni" class="py-5">
+    <div class="container">
+      <div class="section-heading text-center mb-4">
+        <span class="section-kicker">FORMER PLAYERS</span>
+        <h2>ALUMNI</h2>
+      </div>
+      <div class="admin-panel-card p-4 mb-3">
+        <form id="alumniForm" enctype="multipart/form-data">
+          <div class="row g-3">
+            <div class="col-md-3">
+              <label class="form-label" for="alumniName">Name</label>
+              <input class="form-control" id="alumniName" required maxlength="100">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label" for="alumniYear">Graduation year</label>
+              <input class="form-control" id="alumniYear" maxlength="10">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label" for="alumniPosition">Position</label>
+              <input class="form-control" id="alumniPosition" maxlength="100">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label" for="alumniImage">Alumni Photo</label>
+              <input type="file" class="form-control" id="alumniImage" accept="image/png,image/jpeg,image/webp">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="alumniBio">Bio</label>
+              <textarea class="form-control" id="alumniBio" maxlength="1000"></textarea>
+            </div>
+            <div class="col-12">
+              <button class="btn btn-team" type="submit">Add Alumni</button>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div id="alumniAdminError" class="alert alert-danger d-none mb-3" role="alert"></div>
+      <div id="alumniAdminList"></div>
+    </div>
+  </section>
+
+  <!-- NEWS MANAGEMENT: intentionally one section and one set of IDs -->
+  <section id="admin-news" class="py-5 bg-light">
+    <div class="container">
+      <div class="section-heading text-center mb-4">
+        <span class="section-kicker">ANNOUNCEMENTS</span>
+        <h2>NEWS MANAGEMENT</h2>
+      </div>
+      <div class="admin-panel-card p-4 mb-3">
+        <form id="newsForm" enctype="multipart/form-data">
+          <input type="hidden" id="newsId" value="">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="newsTitle">Title</label>
+              <input class="form-control" id="newsTitle" required maxlength="160">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="newsImage">Article Image</label>
+              <input type="file" class="form-control" id="newsImage" accept="image/png,image/jpeg,image/webp">
+              <div id="newsImagePreview" class="admin-upload-preview mt-2 d-none"></div>
+              <div class="form-text">Leave empty when editing to keep the current image.</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="newsSummary">Summary</label>
+              <input class="form-control" id="newsSummary" maxlength="500">
+            </div>
+            <div class="col-12">
+              <label class="form-label" for="newsBody">Article text</label>
+              <textarea class="form-control" id="newsBody" rows="4" maxlength="10000"></textarea>
+            </div>
+            <div class="col-12 form-check ms-2">
+              <input class="form-check-input" type="checkbox" id="newsPublished" checked>
+              <label class="form-check-label" for="newsPublished">Published on website</label>
+            </div>
+            <div class="col-12 d-flex gap-2">
+              <button class="btn btn-team" type="submit" id="newsSubmitButton">Publish Article</button>
+              <button class="btn btn-outline-secondary d-none" type="button" id="newsCancelEdit">Cancel Edit</button>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div id="newsAdminError" class="alert alert-danger d-none mb-3" role="alert"></div>
+      <div id="newsAdminList"></div>
+    </div>
+  </section>
+
+  <!-- SITE SETTINGS: one section; images are file uploads, Instagram remains a URL -->
+  <section id="admin-settings" class="py-5">
+    <div class="container">
+      <div class="section-heading text-center mb-4">
+        <span class="section-kicker">WEBSITE</span>
+        <h2>SITE SETTINGS</h2>
+        <p class="lead">Update the logo, social link, and homepage photos.</p>
+      </div>
+      <div class="admin-panel-card p-4">
+        <form id="settingsForm" enctype="multipart/form-data">
+          <div class="mb-3">
+            <label class="form-label" for="logoImage">Logo Image</label>
+            <input type="file" class="form-control" id="logoImage" accept="image/png,image/jpeg,image/webp">
+            <div id="logoImagePreview" class="admin-upload-preview mt-2 d-none"></div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="instagramUrl">Instagram URL</label>
+            <input type="url" class="form-control" id="instagramUrl" maxlength="500" placeholder="https://www.instagram.com/...">
+          </div>
+          <hr>
+          <div class="mb-3">
+            <label class="form-label" for="heroImage">Hero Background Image</label>
+            <input type="file" class="form-control" id="heroImage" accept="image/png,image/jpeg,image/webp">
+            <div id="heroImagePreview" class="admin-upload-preview mt-2 d-none"></div>
+            <div class="form-text">Leave empty to keep the current hero image.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="aboutImage">About the Club Photo</label>
+            <input type="file" class="form-control" id="aboutImage" accept="image/png,image/jpeg,image/webp">
+            <div id="aboutImagePreview" class="admin-upload-preview mt-2 d-none"></div>
+            <div class="form-text">Leave empty to keep the current photo.</div>
+          </div>
+          <button class="btn btn-team" type="submit">Save Site Settings</button>
+        </form>
+        <div id="settingsError" class="alert alert-danger d-none mt-3" role="alert"></div>
+        <div id="settingsMessage" class="mt-3" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
 
   <!--SUBMISSIONS-->
   <section id="admin-submissions" class="py-5">
