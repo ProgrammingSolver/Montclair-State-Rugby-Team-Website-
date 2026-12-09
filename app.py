@@ -331,6 +331,7 @@ def configure_app(app):
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Strict",
         SESSION_COOKIE_SECURE=secure_cookies,
+        MAX_CONTENT_LENGTH=10 * 1024 * 1024,  # largest allowed upload (photos): 10 MB
         PERMANENT_SESSION_LIFETIME=timedelta(minutes=30) #changed from hours to minutes, not a good idea to leave a session open for that long.
     )
 
@@ -448,6 +449,11 @@ def register_error_handlers(app):
             "error": "The rate limit was exceeded",
             "message": "There were too many requests."
         }), 429
+
+    # If an uploaded photo is bigger than MAX_CONTENT_LENGTH, this is thrown.
+    @app.errorhandler(413)
+    def file_too_large(_error):
+        return jsonify({"error": "That file is too large (10 MB maximum)"}), 413
 
     @app.errorhandler(IntegrityError)
     def integrity_error(_error):
@@ -1224,13 +1230,60 @@ def register_site_content_routes(app, limiter):
             item.Title=clean_text(data,"Title",160,True);item.Summary=clean_text(data,"Summary",500);item.Body=clean_text(data,"Body",10000);item.ImageURL=clean_text(data,"ImageURL",500);item.Published=bool(data.get("Published",True));db.session.commit();return jsonify(serialize_article(item))
         except ValueError as exc:return jsonify({"error":str(exc)}),400
 
+    # Photo uploads for roster profiles, alumni, news, the logo, the hero background and the About section.
+    # Files are saved in STAFF_UPLOAD_DIR and served from /uploads/staff/<filename>.
+    UPLOAD_KINDS = {
+        "profile": ("square", 400, "JPEG"), "alumni": ("square", 400, "JPEG"),
+        "news": ("fit", 1600, "JPEG"), "about": ("fit", 1600, "JPEG"),
+        "logo": ("fit", 600, "PNG"),
+        "hero": ("fit", 2400, "JPEG"),
+    }
+
+    @app.route("/api/admin/upload-image", methods=["POST"])
+    @limiter.limit("30 per minute", override_defaults=False)
+    def admin_upload_image():
+        if not admin_required(): return jsonify({"error": "Unauthorized"}), 401
+        kind = (request.form.get("kind") or "").strip().lower()
+        options = UPLOAD_KINDS.get(kind)
+        if options is None: return jsonify({"error": "Unknown image type"}), 400
+        mode, size, out_format = options
+        upload = request.files.get("image")
+        if upload is None or not upload.filename:
+            return jsonify({"error": "An image file is required"}), 400
+        if (upload.mimetype or "").lower() not in ALLOWED_STAFF_IMAGE_TYPES:
+            return jsonify({"error": "Image must be a JPG, PNG, or WEBP file"}), 400
+        try:
+            from PIL import Image, ImageOps
+            image = Image.open(upload.stream)
+            if image.format not in {"JPEG", "PNG", "WEBP"}: raise ValueError("format")
+            image = ImageOps.exif_transpose(image)
+            if out_format == "PNG":
+                image = image.convert("RGBA")
+            elif image.mode in ("RGBA", "LA", "P"):
+                rgba = image.convert("RGBA")
+                image = Image.new("RGB", rgba.size, (255, 255, 255))
+                image.paste(rgba, mask=rgba.getchannel("A"))
+            else:
+                image = image.convert("RGB")
+            if mode == "square":
+                image = crop_to_square(image).resize((size, size), Image.Resampling.LANCZOS)
+            else:
+                image.thumbnail((size, size), Image.Resampling.LANCZOS)
+        except Exception:
+            return jsonify({"error": "Could not read that image file"}), 400
+        os.makedirs(STAFF_UPLOAD_DIR, exist_ok=True)
+        filename = f"{kind}-{uuid.uuid4().hex}.{'png' if out_format == 'PNG' else 'jpg'}"
+        image.save(os.path.join(STAFF_UPLOAD_DIR, filename), format=out_format)
+        return jsonify({"imageUrl": f"/uploads/staff/{filename}"})
+
     @app.route("/api/admin/site-settings", methods=["GET", "PUT"])
     def admin_site_settings():
         if not admin_required():return jsonify({"error":"Unauthorized"}),401
         if request.method=="GET":return jsonify({x.SettingKey:x.SettingValue or "" for x in db.session.scalars(select(SiteSetting)).all()})
         data,error=request_object()
         if error:return error
-        for key in ("logo_url", "instagram_url"):
+        for key in ("logo_url", "instagram_url", "about_image_url", "hero_image_url"):
+            if key not in data: continue
             value=data.get(key, "")
             if not isinstance(value,str) or len(value)>500:return jsonify({"error":f"Invalid {key}"}),400
             item=db.session.get(SiteSetting,key)

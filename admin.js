@@ -640,6 +640,82 @@ function byId(id) {
   return document.getElementById(id);
 }
 
+/* PHOTO UPLOADS (choose a file instead of pasting a URL) */
+
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+const currentImageUrls = { profile: '', alumni: '', news: '', logo: '', about: '', hero: '' };
+const THUMBNAIL_KINDS = ['logo', 'about', 'hero'];
+
+function renderImageNote(kind) {
+  const note = byId(`${kind}ImageNote`);
+  if (!note) return;
+  note.replaceChildren();
+  const url = currentImageUrls[kind];
+  if (!url) return;
+
+  const safeUrl = /^(https?:\/\/|\/)/i.test(url);
+  if (safeUrl && THUMBNAIL_KINDS.includes(kind)) {
+    const thumb = document.createElement('img');
+    thumb.src = url;
+    thumb.alt = 'Current image';
+    thumb.className = 'd-block border rounded mb-2 p-1 bg-white';
+    thumb.style.maxHeight = '140px';
+    thumb.style.maxWidth = '100%';
+    note.appendChild(thumb);
+  }
+
+  const link = document.createElement('a');
+  if (safeUrl) link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = 'View current photo';
+
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'btn btn-link btn-sm p-0 ms-2 align-baseline';
+  remove.dataset.removeImage = kind;
+  remove.textContent = 'Remove';
+
+  note.append(link, remove, document.createTextNode(' · Choose a new file to replace it.'));
+}
+
+function setCurrentImage(kind, url) {
+  currentImageUrls[kind] = url || '';
+  renderImageNote(kind);
+}
+
+async function uploadImage(file, kind) {
+  const formData = new FormData();
+  formData.append('image', file);
+  formData.append('kind', kind);
+  const headers = {};
+  if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
+
+  const response = await fetch('/api/admin/upload-image', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers,
+    body: formData
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || 'Photo upload failed');
+    error.status = response.status;
+    if (error.status === 401) showLogin();
+    throw error;
+  }
+  return data.imageUrl || '';
+}
+
+// Uploads the chosen file (if any) and returns the URL to save.
+// With no new file, keeps the current photo (or none if it was removed).
+async function resolveImageUrl(kind, inputId) {
+  const file = byId(inputId).files?.[0];
+  if (!file) return currentImageUrls[kind] || '';
+  if (file.size > MAX_PHOTO_BYTES) throw new Error('Photo must be 8 MB or smaller.');
+  return await uploadImage(file, kind);
+}
+
 function renderManagedRows(items, key, label) {
   if (!items.length) return '<p class="text-muted mb-0">No entries yet.</p>';
   return items.map(item => `
@@ -698,7 +774,9 @@ async function refreshManagedLists() {
 
   const settings = results[3];
   if (settings.status === 'fulfilled') {
-    byId('logoUrl').value = settings.value.logo_url || '';
+    setCurrentImage('logo', settings.value.logo_url || '');
+    setCurrentImage('about', settings.value.about_image_url || '');
+    setCurrentImage('hero', settings.value.hero_image_url || '');
     byId('instagramUrl').value = settings.value.instagram_url || '';
     clearManagedError('settingsError');
   } else {
@@ -726,6 +804,7 @@ function resetProfileForm() {
   byId('profileForm').reset();
   byId('profileId').value = '';
   byId('profileOrder').value = '0';
+  setCurrentImage('profile', '');
   byId('profileSubmitButton').textContent = 'Add Profile';
   byId('profileCancelEdit').classList.add('d-none');
 }
@@ -737,7 +816,7 @@ function startProfileEdit(profile) {
   byId('profileRole').value = profile.Role || 'player';
   byId('profilePosition').value = profile.Position || '';
   byId('profileEmail').value = profile.Email || '';
-  byId('profileImage').value = profile.ImageURL || '';
+  setCurrentImage('profile', profile.ImageURL || '');
   byId('profileOrder').value = profile.SortOrder ?? 0;
   byId('profileSubmitButton').textContent = 'Save Changes';
   byId('profileCancelEdit').classList.remove('d-none');
@@ -752,9 +831,10 @@ byId('profileForm').addEventListener('submit', async event => {
   const payload = {
     Name: byId('profileName').value, Role: byId('profileRole').value,
     Position: byId('profilePosition').value, Email: byId('profileEmail').value,
-    ImageURL: byId('profileImage').value, SortOrder: byId('profileOrder').value
+    SortOrder: byId('profileOrder').value
   };
   try {
+    payload.ImageURL = await resolveImageUrl('profile', 'profileImage');
     if (editingProfileId) {
       await api(`/api/admin/staff-profiles/${encodeURIComponent(editingProfileId)}`, {
         method: 'PUT', body: JSON.stringify(payload)
@@ -771,12 +851,14 @@ byId('alumniForm').addEventListener('submit', async event => {
   event.preventDefault();
   clearManagedError('alumniAdminError');
   try {
+    const alumniImageUrl = await resolveImageUrl('alumni', 'alumniImage');
     await api('/api/admin/alumni', { method: 'POST', body: JSON.stringify({
       Name: byId('alumniName').value, GraduationYear: byId('alumniYear').value,
-      Position: byId('alumniPosition').value, ImageURL: byId('alumniImage').value,
+      Position: byId('alumniPosition').value, ImageURL: alumniImageUrl,
       Bio: byId('alumniBio').value
     }) });
     event.target.reset();
+    setCurrentImage('alumni', '');
     await refreshManagedLists();
   } catch (error) { showManagedError('alumniAdminError', error); }
 });
@@ -786,6 +868,7 @@ function resetNewsForm() {
   byId('newsForm').reset();
   byId('newsId').value = '';
   byId('newsPublished').checked = true;
+  setCurrentImage('news', '');
   byId('newsSubmitButton').textContent = 'Publish Article';
   byId('newsCancelEdit').classList.add('d-none');
 }
@@ -794,7 +877,7 @@ function startNewsEdit(article) {
   editingNewsId = article.ArticleID;
   byId('newsId').value = article.ArticleID;
   byId('newsTitle').value = article.Title || '';
-  byId('newsImage').value = article.ImageURL || '';
+  setCurrentImage('news', article.ImageURL || '');
   byId('newsSummary').value = article.Summary || '';
   byId('newsBody').value = article.Body || '';
   byId('newsPublished').checked = !!article.Published;
@@ -810,10 +893,11 @@ byId('newsForm').addEventListener('submit', async event => {
   clearManagedError('newsAdminError');
   const payload = {
     Title: byId('newsTitle').value, Summary: byId('newsSummary').value,
-    Body: byId('newsBody').value, ImageURL: byId('newsImage').value,
+    Body: byId('newsBody').value,
     Published: byId('newsPublished').checked
   };
   try {
+    payload.ImageURL = await resolveImageUrl('news', 'newsImage');
     if (editingNewsId) {
       await api(`/api/admin/news/${encodeURIComponent(editingNewsId)}`, {
         method: 'PUT', body: JSON.stringify(payload)
@@ -829,16 +913,38 @@ byId('newsForm').addEventListener('submit', async event => {
 byId('settingsForm').addEventListener('submit', async event => {
   event.preventDefault();
   const box = byId('settingsMessage');
+  const submitButton = event.submitter || event.target.querySelector('button[type="submit"]');
+  if (submitButton) submitButton.disabled = true;
   try {
+    const logoUrl = await resolveImageUrl('logo', 'logoImage');
+    const aboutUrl = await resolveImageUrl('about', 'aboutImage');
+    const heroUrl = await resolveImageUrl('hero', 'heroImage');
     await api('/api/admin/site-settings', { method: 'PUT', body: JSON.stringify({
-      logo_url: byId('logoUrl').value, instagram_url: byId('instagramUrl').value
+      logo_url: logoUrl, about_image_url: aboutUrl, hero_image_url: heroUrl, instagram_url: byId('instagramUrl').value
     }) });
+    byId('logoImage').value = '';
+    byId('aboutImage').value = '';
+    byId('heroImage').value = '';
+    setCurrentImage('logo', logoUrl);
+    setCurrentImage('about', aboutUrl);
+    setCurrentImage('hero', heroUrl);
     box.textContent = 'Settings saved.';
     box.className = 'text-success mt-3';
   } catch (error) {
     box.textContent = error.message;
     box.className = 'text-danger mt-3';
+  } finally {
+    if (submitButton) submitButton.disabled = false;
   }
+});
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button[data-remove-image]');
+  if (!button) return;
+  const kind = button.dataset.removeImage;
+  currentImageUrls[kind] = '';
+  const note = byId(`${kind}ImageNote`);
+  if (note) note.textContent = 'Photo will be removed when you save.';
 });
 
 document.addEventListener('click', event => {

@@ -512,6 +512,25 @@ async function loadSiteContent() {
     const instagram = document.getElementById("instagramLink");
     const instagramUrl = safeHttpsUrl(settings.instagram_url);
     if (instagram && instagramUrl) instagram.href = instagramUrl;
+
+    const heroImage = document.getElementById("heroImage");
+    const heroImageUrl = safeHttpsUrl(settings.hero_image_url);
+    if (heroImage && heroImageUrl) {
+      heroImage.style.backgroundImage = `url("${heroImageUrl}")`;
+      heroImage.style.backgroundSize = "cover";
+      heroImage.style.backgroundPosition = "center";
+    }
+
+    const aboutImage = document.getElementById("aboutImage");
+    const aboutImageUrl = safeHttpsUrl(settings.about_image_url);
+    if (aboutImage && aboutImageUrl) {
+      aboutImage.textContent = "";
+      aboutImage.style.backgroundImage = `url("${aboutImageUrl}")`;
+      aboutImage.style.backgroundSize = "cover";
+      aboutImage.style.backgroundPosition = "center";
+      aboutImage.setAttribute("role", "img");
+      aboutImage.setAttribute("aria-label", "Montclair State Rugby team");
+    }
   } else {
     console.error("Unable to load site settings:", settingsResult.reason);
   }

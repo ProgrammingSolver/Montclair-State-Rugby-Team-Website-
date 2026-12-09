@@ -4,8 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="8f0ad8d9-7d48-4b24-95ff-ec5c7dc9ed34" name="Changes" comment="Fixed the staff and roster update sections in the admin panel. Fixed the News publications so a &quot;read more&quot; dropdown pops up for article publications and not just the title and summary.">
+    <list default="true" id="8f0ad8d9-7d48-4b24-95ff-ec5c7dc9ed34" name="Changes" comment="Puts the schedule in chronological order and makes the roster and alumni section a foldable dropdown to save space.">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin.html" beforeDir="false" afterPath="$PROJECT_DIR$/admin.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/admin.js" beforeDir="false" afterPath="$PROJECT_DIR$/admin.js" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/index.html" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/script.js" beforeDir="false" afterPath="$PROJECT_DIR$/script.js" afterDir="false" />
     </list>
@@ -22,7 +24,7 @@
     </option>
     <option name="RECENT_BRANCH_BY_REPOSITORY">
       <map>
-        <entry key="$PROJECT_DIR$" value="NewsPublications&amp;StaffUpdates-Fix" />
+        <entry key="$PROJECT_DIR$" value="Alumni&amp;RosterDropdown-ChronologicalSchedule" />
       </map>
     </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
@@ -57,7 +59,7 @@
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.git.unshallow": "true",
     "SONARLINT_PRECOMMIT_ANALYSIS": "true",
-    "git-widget-placeholder": "Alumni&&RosterDropdown-ChronologicalSchedule",
+    "git-widget-placeholder": "Fixed-Image-adding",
     "ignore.virus.scanning.warn.message": "true",
     "settings.editor.selected.configurable": "preferences.lookFeel"
   }
@@ -155,7 +157,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796774281202</updated>
     </task>
-    <option name="localTasksCounter" value="7" />
+    <task id="LOCAL-00007" summary="Puts the schedule in chronological order and makes the roster and alumni section a foldable dropdown to save space.">
+      <option name="closed" value="true" />
+      <created>1796777280134</created>
+      <option name="number" value="00007" />
+      <option name="presentableId" value="LOCAL-00007" />
+      <option name="project" value="LOCAL" />
+      <updated>1796777280134</updated>
+    </task>
+    <option name="localTasksCounter" value="8" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -167,6 +177,7 @@
     <MESSAGE value="Forms now refresh on submit" />
     <MESSAGE value="You can now edit news forms that you publish" />
     <MESSAGE value="Fixed the staff and roster update sections in the admin panel. Fixed the News publications so a &quot;read more&quot; dropdown pops up for article publications and not just the title and summary." />
-    <option name="LAST_COMMIT_MESSAGE" value="Fixed the staff and roster update sections in the admin panel. Fixed the News publications so a &quot;read more&quot; dropdown pops up for article publications and not just the title and summary." />
+    <MESSAGE value="Puts the schedule in chronological order and makes the roster and alumni section a foldable dropdown to save space." />
+    <option name="LAST_COMMIT_MESSAGE" value="Puts the schedule in chronological order and makes the roster and alumni section a foldable dropdown to save space." />
   </component>
 </project>
