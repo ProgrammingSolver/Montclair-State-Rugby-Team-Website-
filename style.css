@@ -727,6 +727,25 @@ a {
 }
 
 
+/* Admin site image previews */
+.settings-image-preview {
+  min-height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 0.75rem;
+  border: 1px dashed rgba(0, 0, 0, 0.2);
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.025);
+}
+
+.settings-image-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+}
+
 /* =====================================================
    STATS
 ===================================================== */

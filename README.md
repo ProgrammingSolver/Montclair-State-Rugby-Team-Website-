@@ -20,6 +20,14 @@ The admin panel manages multiple staff/player profiles, alumni profiles, news ar
 
 The new tables are `staff_profile`, `alumni_profile`, `news_article`, and `site_setting`. `db.create_all()` creates missing tables but does not alter existing tables. Keep `CREATE_TABLES_ON_STARTUP=true` for the first successful deployment so these tables are created, then it can be disabled.
 
-## Images
+## Image uploads and storage
 
-New profile, alumni, news, logo, homepage hero background, and About the Club photo fields accept image URLs. Use publicly accessible HTTPS URLs from durable object storage or an image host such as Cloudinary for media. Render's temporary filesystem is not durable across deploys/restarts. Existing staff photo upload endpoints remain available but use the configured local upload directory.
+Admin image uploads are stored as binary data in PostgreSQL, in the `stored_image` table. This covers the Team Action Photo, Homepage Background Photo, logo, staff photos, alumni photos, and news article photos. The content records store a URL such as `/api/images/<image-id>`, and Flask reads the image bytes from PostgreSQL when the browser requests that URL.
+
+This means uploaded images survive Render spin-downs, service restarts, and redeployments without requiring a Render Persistent Disk. Replacing or deleting content removes the associated stored image record. Existing images that were uploaded to the old `uploads/staff/` folder are still served from that folder while those files remain present; upload them again after deploying this version so they are copied into PostgreSQL.
+
+### Database setup for this update
+
+Set `CREATE_TABLES_ON_STARTUP=true` in the Render service environment for the first deployment with this version. The app's `db.create_all()` call creates the new `stored_image` table without changing or deleting existing tables. Once the table has been created successfully, the setting can be disabled again if that is how the service was previously configured.
+
+PostgreSQL stores image bytes in its binary `BYTEA` column. The existing 12 MB request limit still applies, and images are resized/optimized before they are saved.

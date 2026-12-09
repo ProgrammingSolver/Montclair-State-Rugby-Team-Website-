@@ -193,3 +193,17 @@ class SiteSetting(db.Model):
     __tablename__ = "site_setting"
     SettingKey = db.Column("SettingKey", db.String(80), primary_key=True)
     SettingValue = db.Column("SettingValue", db.String(500))
+
+
+class StoredImage(db.Model):
+    __tablename__ = "stored_image"
+
+    ImageID = db.Column("ImageID", db.String(100), primary_key=True)
+    MimeType = db.Column("MimeType", db.String(50), nullable=False)
+    ImageData = db.Column("ImageData", db.LargeBinary, nullable=False)
+    CreatedAt = db.Column(
+        "CreatedAt",
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=utc_now,
+    )

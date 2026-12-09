@@ -647,9 +647,11 @@ document.getElementById("nextPage").addEventListener("click", () => loadSubmissi
 /* SITE CONTENT MANAGEMENT */
 
 let editingNewsId = null;
-let newsArticles = [];
 let editingProfileId = null;
+let editingAlumniId = null;
+let newsArticles = [];
 let staffProfiles = [];
+let alumniProfiles = [];
 
 function byId(id) {
   return document.getElementById(id);
@@ -657,6 +659,7 @@ function byId(id) {
 
 function renderManagedRows(items, key, label) {
   if (!items.length) return '<p class="text-muted mb-0">No entries yet.</p>';
+
   return items.map(item => `
     <div class="d-flex justify-content-between align-items-center gap-3 border rounded p-2 mb-2">
       <span>${label(item)}</span>
@@ -666,6 +669,9 @@ function renderManagedRows(items, key, label) {
           : ''}
         ${key === 'ProfileID'
           ? `<button class="btn btn-sm btn-outline-primary" type="button" data-edit-profile="${escapeAdmin(item[key])}">Edit</button>`
+          : ''}
+        ${key === 'AlumniID'
+          ? `<button class="btn btn-sm btn-outline-primary" type="button" data-edit-alumni="${escapeAdmin(item[key])}">Edit</button>`
           : ''}
         <button class="btn btn-sm btn-outline-danger" type="button"
           data-delete="${key}" data-id="${escapeAdmin(item[key])}">Delete</button>
@@ -687,6 +693,27 @@ function clearManagedError(targetId) {
   target.classList.add('d-none');
 }
 
+function setManagedImagePreview(targetId, imageUrl, altText = 'Current image') {
+  const target = byId(targetId);
+  if (!target) return;
+
+  target.replaceChildren();
+  if (!imageUrl) {
+    const empty = document.createElement('p');
+    empty.className = 'text-muted small mb-0';
+    empty.textContent = 'No image uploaded yet.';
+    target.appendChild(empty);
+    return;
+  }
+
+  const image = document.createElement('img');
+  image.src = imageUrl;
+  image.alt = altText;
+  image.loading = 'lazy';
+  image.className = 'img-fluid rounded';
+  target.appendChild(image);
+}
+
 async function loadManagedSection(path, listId, errorId, collectionName, key, label) {
   clearManagedError(errorId);
   try {
@@ -694,6 +721,7 @@ async function loadManagedSection(path, listId, errorId, collectionName, key, la
     const items = Array.isArray(data[collectionName]) ? data[collectionName] : [];
     if (collectionName === 'articles') newsArticles = items;
     if (collectionName === 'profiles') staffProfiles = items;
+    if (collectionName === 'alumni') alumniProfiles = items;
     byId(listId).innerHTML = renderManagedRows(items, key, label);
     return data;
   } catch (error) {
@@ -714,9 +742,9 @@ async function refreshManagedLists() {
   const settings = results[3];
   if (settings.status === 'fulfilled') {
     byId('instagramUrl').value = settings.value.instagram_url || '';
-    setManagedImagePreview('logoImagePreview', settings.value.logo_url || '');
-    setManagedImagePreview('heroImagePreview', settings.value.hero_image_url || '');
-    setManagedImagePreview('aboutImagePreview', settings.value.about_image_url || '');
+    setManagedImagePreview('logoImagePreview', settings.value.logo_url || '', 'Current website logo');
+    setManagedImagePreview('heroImagePreview', settings.value.hero_image_url || '', 'Current homepage background photo');
+    setManagedImagePreview('aboutImagePreview', settings.value.about_image_url || '', 'Current team action photo');
     clearManagedError('settingsError');
   } else {
     showManagedError('settingsError', settings.reason);
@@ -745,6 +773,7 @@ function resetProfileForm() {
   byId('profileOrder').value = '0';
   byId('profileSubmitButton').textContent = 'Add Profile';
   byId('profileCancelEdit').classList.add('d-none');
+  setManagedImagePreview('profileImagePreview', '');
 }
 
 function startProfileEdit(profile) {
@@ -754,10 +783,11 @@ function startProfileEdit(profile) {
   byId('profileRole').value = profile.Role || 'player';
   byId('profilePosition').value = profile.Position || '';
   byId('profileEmail').value = profile.Email || '';
-  byId('profileImage').value = profile.ImageURL || '';
+  byId('profileImage').value = '';
   byId('profileOrder').value = profile.SortOrder ?? 0;
   byId('profileSubmitButton').textContent = 'Save Changes';
   byId('profileCancelEdit').classList.remove('d-none');
+  setManagedImagePreview('profileImagePreview', profile.ImageURL || '', 'Current profile photo');
   byId('admin-profiles').scrollIntoView({ behavior: 'smooth' });
 }
 
@@ -766,18 +796,24 @@ byId('profileCancelEdit').addEventListener('click', resetProfileForm);
 byId('profileForm').addEventListener('submit', async event => {
   event.preventDefault();
   clearManagedError('profilesAdminError');
-  const payload = {
-    Name: byId('profileName').value, Role: byId('profileRole').value,
-    Position: byId('profilePosition').value, Email: byId('profileEmail').value,
-    ImageURL: byId('profileImage').value, SortOrder: byId('profileOrder').value
-  };
+
+  const formData = new FormData();
+  formData.append('Name', byId('profileName').value);
+  formData.append('Role', byId('profileRole').value);
+  formData.append('Position', byId('profilePosition').value);
+  formData.append('Email', byId('profileEmail').value);
+  formData.append('SortOrder', byId('profileOrder').value);
+  const imageFile = byId('profileImage').files[0];
+  if (imageFile) formData.append('image', imageFile);
+
   try {
     if (editingProfileId) {
       await api(`/api/admin/staff-profiles/${encodeURIComponent(editingProfileId)}`, {
-        method: 'PUT', body: JSON.stringify(payload)
+        method: 'PUT',
+        body: formData
       });
     } else {
-      await api('/api/admin/staff-profiles', { method: 'POST', body: JSON.stringify(payload) });
+      await api('/api/admin/staff-profiles', { method: 'POST', body: formData });
     }
     resetProfileForm();
     await refreshManagedLists();
@@ -786,21 +822,53 @@ byId('profileForm').addEventListener('submit', async event => {
   }
 });
 
+function resetAlumniForm() {
+  editingAlumniId = null;
+  byId('alumniForm').reset();
+  byId('alumniId').value = '';
+  byId('alumniSubmitButton').textContent = 'Add Alumni';
+  byId('alumniCancelEdit').classList.add('d-none');
+  setManagedImagePreview('alumniImagePreview', '');
+}
+
+function startAlumniEdit(alumni) {
+  editingAlumniId = alumni.AlumniID;
+  byId('alumniId').value = alumni.AlumniID;
+  byId('alumniName').value = alumni.Name || '';
+  byId('alumniYear').value = alumni.GraduationYear || '';
+  byId('alumniPosition').value = alumni.Position || '';
+  byId('alumniBio').value = alumni.Bio || '';
+  byId('alumniImage').value = '';
+  byId('alumniSubmitButton').textContent = 'Save Changes';
+  byId('alumniCancelEdit').classList.remove('d-none');
+  setManagedImagePreview('alumniImagePreview', alumni.ImageURL || '', 'Current alumni photo');
+  byId('admin-alumni').scrollIntoView({ behavior: 'smooth' });
+}
+
+byId('alumniCancelEdit').addEventListener('click', resetAlumniForm);
+
 byId('alumniForm').addEventListener('submit', async event => {
   event.preventDefault();
   clearManagedError('alumniAdminError');
-  try {
-    const formData = new FormData();
-    formData.append('Name', byId('alumniName').value);
-    formData.append('GraduationYear', byId('alumniYear').value);
-    formData.append('Position', byId('alumniPosition').value);
-    formData.append('Bio', byId('alumniBio').value);
-    if (byId('alumniImage').files[0]) {
-      formData.append('image', byId('alumniImage').files[0]);
-    }
 
-    await api('/api/admin/alumni', { method: 'POST', body: formData });
-    event.target.reset();
+  const formData = new FormData();
+  formData.append('Name', byId('alumniName').value);
+  formData.append('GraduationYear', byId('alumniYear').value);
+  formData.append('Position', byId('alumniPosition').value);
+  formData.append('Bio', byId('alumniBio').value);
+  const imageFile = byId('alumniImage').files[0];
+  if (imageFile) formData.append('image', imageFile);
+
+  try {
+    if (editingAlumniId) {
+      await api(`/api/admin/alumni/${encodeURIComponent(editingAlumniId)}`, {
+        method: 'PUT',
+        body: formData
+      });
+    } else {
+      await api('/api/admin/alumni', { method: 'POST', body: formData });
+    }
+    resetAlumniForm();
     await refreshManagedLists();
   } catch (error) {
     showManagedError('alumniAdminError', error);
@@ -824,9 +892,10 @@ function startNewsEdit(article) {
   byId('newsSummary').value = article.Summary || '';
   byId('newsBody').value = article.Body || '';
   byId('newsPublished').checked = !!article.Published;
+  byId('newsImage').value = '';
   byId('newsSubmitButton').textContent = 'Save Changes';
   byId('newsCancelEdit').classList.remove('d-none');
-  setManagedImagePreview('newsImagePreview', article.ImageURL || '');
+  setManagedImagePreview('newsImagePreview', article.ImageURL || '', 'Current article photo');
   byId('admin-news').scrollIntoView({ behavior: 'smooth' });
 }
 
@@ -835,14 +904,14 @@ byId('newsCancelEdit').addEventListener('click', resetNewsForm);
 byId('newsForm').addEventListener('submit', async event => {
   event.preventDefault();
   clearManagedError('newsAdminError');
+
   const formData = new FormData();
   formData.append('Title', byId('newsTitle').value);
   formData.append('Summary', byId('newsSummary').value);
   formData.append('Body', byId('newsBody').value);
   formData.append('Published', byId('newsPublished').checked ? 'true' : 'false');
-  if (byId('newsImage').files[0]) {
-    formData.append('image', byId('newsImage').files[0]);
-  }
+  const imageFile = byId('newsImage').files[0];
+  if (imageFile) formData.append('image', imageFile);
 
   try {
     if (editingNewsId) {
@@ -860,6 +929,38 @@ byId('newsForm').addEventListener('submit', async event => {
   }
 });
 
+function previewSelectedImage(inputId, previewId, altText) {
+  const input = byId(inputId);
+  const preview = byId(previewId);
+  if (!input || !preview) return;
+
+  input.addEventListener('change', () => {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!acceptedTypes.includes(file.type)) {
+      input.value = '';
+      setManagedImagePreview(previewId, '');
+      return;
+    }
+
+    const imageUrl = URL.createObjectURL(file);
+    setManagedImagePreview(previewId, imageUrl, altText);
+    const image = preview.querySelector('img');
+    if (image) {
+      image.addEventListener('load', () => URL.revokeObjectURL(imageUrl), { once: true });
+      image.addEventListener('error', () => URL.revokeObjectURL(imageUrl), { once: true });
+    }
+  });
+}
+
+previewSelectedImage('profileImage', 'profileImagePreview', 'Selected profile photo');
+previewSelectedImage('alumniImage', 'alumniImagePreview', 'Selected alumni photo');
+previewSelectedImage('newsImage', 'newsImagePreview', 'Selected article photo');
+previewSelectedImage('logoImage', 'logoImagePreview', 'Selected website logo');
+previewSelectedImage('aboutImage', 'aboutImagePreview', 'Selected team action photo');
+previewSelectedImage('heroImage', 'heroImagePreview', 'Selected homepage background photo');
+
 byId('settingsForm').addEventListener('submit', async event => {
   event.preventDefault();
   const message = byId('settingsMessage');
@@ -869,6 +970,7 @@ byId('settingsForm').addEventListener('submit', async event => {
 
   const formData = new FormData();
   formData.append('instagram_url', byId('instagramUrl').value);
+
   const uploads = [
     ['logoImage', 'logo_image'],
     ['heroImage', 'hero_image'],
@@ -900,6 +1002,13 @@ document.addEventListener('click', event => {
 });
 
 document.addEventListener('click', event => {
+  const button = event.target.closest('button[data-edit-alumni]');
+  if (!button) return;
+  const alumni = alumniProfiles.find(item => String(item.AlumniID) === button.dataset.editAlumni);
+  if (alumni) startAlumniEdit(alumni);
+});
+
+document.addEventListener('click', event => {
   const button = event.target.closest('button[data-edit-news]');
   if (!button) return;
   const article = newsArticles.find(a => String(a.ArticleID) === button.dataset.editNews);
@@ -915,6 +1024,7 @@ document.addEventListener('click', async event => {
     const deleted = await deleteManaged(type, button.dataset.id);
     if (deleted && type === 'news' && String(editingNewsId) === button.dataset.id) resetNewsForm();
     if (deleted && type === 'staff-profiles' && String(editingProfileId) === button.dataset.id) resetProfileForm();
+    if (deleted && type === 'alumni' && String(editingAlumniId) === button.dataset.id) resetAlumniForm();
   }
   catch (error) { alert(error.message); }
 });

@@ -4,11 +4,12 @@ import re
 import secrets
 import uuid
 from datetime import date, timedelta
+from io import BytesIO
 
 from urllib.parse import urlsplit
 
 import click
-from flask import Flask, jsonify, render_template, request, send_from_directory, session, g
+from flask import Flask, abort, jsonify, render_template, request, send_file, send_from_directory, session, g
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -24,7 +25,7 @@ from werkzeug.utils import secure_filename
 from models import (
     db, UserDataTable, Major, Player, SportSeason, SportSeasonPlayer,
     AdminAccount, RecruitmentSubmission, ScheduleEvent, TeamStaff, SeasonRecord,
-    StaffProfile, AlumniProfile, NewsArticle, SiteSetting
+    StaffProfile, AlumniProfile, NewsArticle, SiteSetting, StoredImage
 )
 
 #security import
@@ -64,10 +65,10 @@ HOME_AWAY_CHOICES = {"home", "away"}
 EVENT_STATUS_CHOICES = {"scheduled", "cancelled", "postponed"}
 STAFF_CONFIG_ID = "main"
 SEASON_LABEL_PATTERN = re.compile(r"^\d{4}-\d{4}$")
-STAFF_UPLOAD_DIR = os.getenv(
+STAFF_UPLOAD_DIR = os.path.abspath(os.getenv(
     "STAFF_UPLOAD_DIR",
-    os.path.join("/tmp", "staff")
-)
+    os.path.join(SITE_DIR, "uploads", "staff")
+))
 STAFF_IMAGE_SIZE = (200, 200)
 STAFF_IMAGE_FIELDS = {
     "president": "PresidentImage",
@@ -87,6 +88,44 @@ csrf = CSRFProtect() #security
 
 def csv_env(name, default):
     return [item.strip() for item in os.getenv(name, default).split(",") if item.strip()]
+
+
+def persist_image_bytes(image_bytes, mime_type, prefix):
+    """Store an uploaded image in the relational database."""
+    image_id = f"{prefix}-{uuid.uuid4().hex}"
+    db.session.add(StoredImage(
+        ImageID=image_id,
+        MimeType=mime_type,
+        ImageData=image_bytes,
+    ))
+    db.session.flush()
+    return f"/api/images/{image_id}"
+
+
+def remove_persisted_image(image_url):
+    """Delete a DB-backed image, or clean up a legacy local upload."""
+    if not isinstance(image_url, str):
+        return
+
+    if image_url.startswith("/api/images/"):
+        image_id = image_url.rsplit("/", 1)[-1]
+        image = db.session.get(StoredImage, image_id)
+        if image is not None:
+            db.session.delete(image)
+            db.session.commit()
+        return
+
+    if image_url.startswith("/uploads/staff/"):
+        filename = secure_filename(image_url.rsplit("/", 1)[-1])
+        if not filename:
+            return
+        filepath = os.path.realpath(os.path.join(STAFF_UPLOAD_DIR, filename))
+        upload_root = os.path.realpath(STAFF_UPLOAD_DIR)
+        if os.path.commonpath([filepath, upload_root]) == upload_root and os.path.isfile(filepath):
+            try:
+                os.remove(filepath)
+            except OSError:
+                pass
 
 def column_max_length(model, column_name):
     column = model.__table__.columns.get(column_name)
@@ -484,6 +523,7 @@ def register_security(app):
 
         if (
             request.path in PUBLIC_API_PATHS
+            or request.path.startswith("/api/images/")
             or request.path.startswith(SESSION_API_PREFIX)
         ):
             return None
@@ -550,8 +590,21 @@ def register_site_routes(app):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         return response
 
+    @app.get("/api/images/<string:image_id>")
+    def stored_image_file(image_id):
+        image = db.session.get(StoredImage, image_id)
+        if image is None:
+            abort(404)
+        return send_file(
+            BytesIO(image.ImageData),
+            mimetype=image.MimeType,
+            max_age=31536000,
+            conditional=True,
+        )
+
     @app.route("/uploads/staff/<path:filename>", methods=["GET"])
     def staff_upload_file(filename):
+        # Keep existing on-disk image URLs working while old content is migrated.
         return send_from_directory(STAFF_UPLOAD_DIR, filename)
 
     @app.route("/images/<path:filename>", methods=["GET"])
@@ -853,25 +906,21 @@ def register_admin_routes(app, limiter):
         except Exception:
             return jsonify({"error": "Could not read that image file"}), 400
 
-        os.makedirs(STAFF_UPLOAD_DIR, exist_ok=True)
-        filename = f"{role_key}-{uuid.uuid4().hex}.jpg"
-        filepath = os.path.join(STAFF_UPLOAD_DIR, filename)
-        image.save(filepath, format="JPEG", quality=90)
-
         staff = get_or_create_staff()
-        old_name = getattr(staff, image_field, None)
-        setattr(staff, image_field, filename)
-        db.session.commit()
+        old_image = getattr(staff, image_field, None)
 
-        if old_name and old_name != filename:
-            old_path = os.path.join(STAFF_UPLOAD_DIR, secure_filename(old_name))
-            if os.path.isfile(old_path):
-                try:
-                    os.remove(old_path)
-                except OSError:
-                    pass
+        image_buffer = BytesIO()
+        image.save(image_buffer, format="JPEG", quality=90)
+        image_url = persist_image_bytes(image_buffer.getvalue(), "image/jpeg", role_key)
+        setattr(staff, image_field, image_url)
+        try:
+            db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
+            raise
 
-        return jsonify({"imageUrl": f"/uploads/staff/{filename}", "filename": filename})
+        remove_persisted_image(old_image)
+        return jsonify({"imageUrl": image_url})
 
     @app.route("/api/admin/season-records", methods=["GET"])
     @limiter.limit("60 per minute", override_defaults=False)
@@ -962,6 +1011,8 @@ def event_to_dict(event):
 def staff_image_url(filename):
     if not filename:
         return ""
+    if isinstance(filename, str) and filename.startswith("/api/images/"):
+        return filename
     return f"/uploads/staff/{secure_filename(filename)}"
 
 def staff_to_dict(staff):
@@ -1247,45 +1298,26 @@ def register_site_content_routes(app, limiter):
             image = ImageOps.exif_transpose(image)
             image.load()
             has_alpha = "A" in image.getbands() or "transparency" in image.info
+            image_buffer = BytesIO()
 
-            os.makedirs(STAFF_UPLOAD_DIR, exist_ok=True)
             if has_alpha:
                 image = image.convert("RGBA")
-                extension = "png"
-                image_format = "PNG"
+                image.save(image_buffer, format="PNG", optimize=True)
+                mime_type = "image/png"
             else:
                 image = image.convert("RGB")
                 image.thumbnail((2400, 2400), Image.Resampling.LANCZOS)
-                extension = "jpg"
-                image_format = "JPEG"
+                image.save(image_buffer, format="JPEG", quality=88, optimize=True)
+                mime_type = "image/jpeg"
 
-            filename = f"{prefix}-{uuid.uuid4().hex}.{extension}"
-            filepath = os.path.join(STAFF_UPLOAD_DIR, filename)
-            if image_format == "PNG":
-                image.save(filepath, format=image_format, optimize=True)
-            else:
-                image.save(filepath, format=image_format, quality=88, optimize=True)
-            return f"/uploads/staff/{filename}"
+            return persist_image_bytes(image_buffer.getvalue(), mime_type, prefix)
         except ValueError:
             raise
         except Exception as exc:
             raise ValueError("Could not read that image file") from exc
 
     def remove_uploaded_image(image_url):
-        if not isinstance(image_url, str) or not image_url.startswith("/uploads/staff/"):
-            return
-        filename = secure_filename(image_url.rsplit("/", 1)[-1])
-        if not filename:
-            return
-        filepath = os.path.realpath(os.path.join(STAFF_UPLOAD_DIR, filename))
-        upload_root = os.path.realpath(STAFF_UPLOAD_DIR)
-        if os.path.commonpath([filepath, upload_root]) != upload_root:
-            return
-        if os.path.isfile(filepath):
-            try:
-                os.remove(filepath)
-            except OSError:
-                app.logger.warning("Could not remove replaced image: %s", filename)
+        remove_persisted_image(image_url)
 
     @app.get("/api/staff-profiles")
     def public_staff_profiles():
@@ -1977,6 +2009,7 @@ def create_app():
     )
 
     configure_app(app)
+    os.makedirs(STAFF_UPLOAD_DIR, exist_ok=True)
 
     app.wsgi_app = ProxyFix(
         app.wsgi_app,
