@@ -4,9 +4,10 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="8f0ad8d9-7d48-4b24-95ff-ec5c7dc9ed34" name="Changes" comment="Merge pull request #4 from ProgrammingSolver/Refresh-Form-On-Submit&#10;&#10;Form Refresh">
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/admin.js" beforeDir="false" afterPath="$PROJECT_DIR$/admin.js" afterDir="false" />
+    <list default="true" id="8f0ad8d9-7d48-4b24-95ff-ec5c7dc9ed34" name="Changes" comment="Fixed the staff and roster update sections in the admin panel. Fixed the News publications so a &quot;read more&quot; dropdown pops up for article publications and not just the title and summary.">
+      <change beforePath="  $PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/index.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/script.js" beforeDir="false" afterPath="$PROJECT_DIR$/script.js" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -21,7 +22,7 @@
     </option>
     <option name="RECENT_BRANCH_BY_REPOSITORY">
       <map>
-        <entry key="$PROJECT_DIR$" value="main" />
+        <entry key="$PROJECT_DIR$" value="NewsPublications&amp;StaffUpdates-Fix" />
       </map>
     </option>
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
@@ -39,7 +40,7 @@
   }
 }</component>
   <component name="ProblemsViewState">
-    <option name="selectedTabId" value="ProjectErrors" />
+    <option name="selectedTabId" value="CurrentFile" />
   </component>
   <component name="ProjectColorInfo">{
   &quot;associatedIndex&quot;: 1
@@ -49,16 +50,16 @@
     <option name="hideEmptyMiddlePackages" value="true" />
     <option name="showLibraryContents" value="true" />
   </component>
-  <component name="PropertiesComponent">{
-  &quot;keyToString&quot;: {
-    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
-    &quot;Python.app.executor&quot;: &quot;Run&quot;,
-    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
-    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
-    &quot;SONARLINT_PRECOMMIT_ANALYSIS&quot;: &quot;true&quot;,
-    &quot;git-widget-placeholder&quot;: &quot;main&quot;,
-    &quot;ignore.virus.scanning.warn.message&quot;: &quot;true&quot;,
-    &quot;settings.editor.selected.configurable&quot;: &quot;preferences.lookFeel&quot;
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "Python.app.executor": "Run",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "SONARLINT_PRECOMMIT_ANALYSIS": "true",
+    "git-widget-placeholder": "Alumni&&RosterDropdown-ChronologicalSchedule",
+    "ignore.virus.scanning.warn.message": "true",
+    "settings.editor.selected.configurable": "preferences.lookFeel"
   }
 }</component>
   <component name="RunManager">
@@ -137,7 +138,23 @@
       <option name="project" value="LOCAL" />
       <updated>1796660365541</updated>
     </task>
-    <option name="localTasksCounter" value="5" />
+    <task id="LOCAL-00005" summary="You can now edit news forms that you publish">
+      <option name="closed" value="true" />
+      <created>1796684539723</created>
+      <option name="number" value="00005" />
+      <option name="presentableId" value="LOCAL-00005" />
+      <option name="project" value="LOCAL" />
+      <updated>1796684539723</updated>
+    </task>
+    <task id="LOCAL-00006" summary="Fixed the staff and roster update sections in the admin panel. Fixed the News publications so a &quot;read more&quot; dropdown pops up for article publications and not just the title and summary.">
+      <option name="closed" value="true" />
+      <created>1796774281202</created>
+      <option name="number" value="00006" />
+      <option name="presentableId" value="LOCAL-00006" />
+      <option name="project" value="LOCAL" />
+      <updated>1796774281202</updated>
+    </task>
+    <option name="localTasksCounter" value="7" />
     <servers />
   </component>
   <component name="VcsManagerConfiguration">
@@ -146,8 +163,9 @@
     <MESSAGE value="Reverted admin auth code change, broke auth" />
     <MESSAGE value="Merge remote-tracking branch 'origin/main'" />
     <MESSAGE value="fix" />
-    <MESSAGE value="Added Email Form" />
-    <MESSAGE value="Merge pull request #4 from ProgrammingSolver/Refresh-Form-On-Submit&#10;&#10;Form Refresh" />
-    <option name="LAST_COMMIT_MESSAGE" value="Merge pull request #4 from ProgrammingSolver/Refresh-Form-On-Submit&#10;&#10;Form Refresh" />
+    <MESSAGE value="Forms now refresh on submit" />
+    <MESSAGE value="You can now edit news forms that you publish" />
+    <MESSAGE value="Fixed the staff and roster update sections in the admin panel. Fixed the News publications so a &quot;read more&quot; dropdown pops up for article publications and not just the title and summary." />
+    <option name="LAST_COMMIT_MESSAGE" value="Fixed the staff and roster update sections in the admin panel. Fixed the News publications so a &quot;read more&quot; dropdown pops up for article publications and not just the title and summary." />
   </component>
 </project>

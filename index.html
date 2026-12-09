@@ -616,8 +616,14 @@
         <div class="player-card">
           <div class="player-info">
             <span>PLAYER ROSTER</span>
-            <h3>ROSTER UPDATES COMING SOON</h3>
-            <p>Current player profiles and team leadership are maintained by club administrators.</p><div id="rosterList" class="row g-4"></div>
+            <p>Current player profiles and team leadership are maintained by club administrators.</p>
+            <button class="btn btn-team section-toggle mb-3" type="button"
+              data-bs-toggle="collapse" data-bs-target="#rosterCollapse"
+              aria-expanded="false" aria-controls="rosterCollapse"
+              data-label="ROSTER">SHOW ROSTER</button>
+            <div class="collapse" id="rosterCollapse">
+              <div id="rosterList" class="row g-4"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -627,7 +633,15 @@
 
 
 <!-- ALUMNI -->
-<section id="alumni" class="section py-5"><div class="container"><div class="section-header"><div><span class="section-kicker">FORMER PLAYERS</span><h2>ALUMNI</h2></div></div><div id="alumniList" class="row g-4"><p class="text-muted">Alumni profiles will appear here.</p></div></div></section>
+<section id="alumni" class="section py-5"><div class="container"><div class="section-header"><div><span class="section-kicker">FORMER PLAYERS</span><h2>ALUMNI</h2></div></div>
+  <button class="btn btn-team section-toggle mb-3" type="button"
+    data-bs-toggle="collapse" data-bs-target="#alumniCollapse"
+    aria-expanded="false" aria-controls="alumniCollapse"
+    data-label="ALUMNI">SHOW ALUMNI</button>
+  <div class="collapse" id="alumniCollapse">
+    <div id="alumniList" class="row g-4"><p class="text-muted">Alumni profiles will appear here.</p></div>
+  </div>
+</div></section>
 
 <!-- COACHES -->
 <section id="coaches" class="coaches-section">
@@ -788,7 +802,7 @@
 </script>
 
 <!-- Our JavaScript -->
-<script src="/script.js?v=render-public-content-fix-2"></script>
+<script src="/script.js?v=render-public-content-fix-3"></script>
 
 </body>
 </html>
