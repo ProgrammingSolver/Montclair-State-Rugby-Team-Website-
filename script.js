@@ -36,12 +36,25 @@ function mapApiEvent(event) {
     type: event.EventType,
     date: event.EventDate,
     time: formatTime(event.EventTime),
+    rawTime: event.EventTime || "",
     opponent: event.Opponent,
     homeAway: event.HomeAway,
     location: event.Location,
     status: event.Status,
     result: ""
   };
+}
+
+// Sorts oldest to newest: by date first, then by start time on the same day.
+function compareEvents(a, b) {
+  const dateA = a.date || "9999-12-31";
+  const dateB = b.date || "9999-12-31";
+  if (dateA !== dateB) return dateA < dateB ? -1 : 1;
+  const minutes = value => {
+    const match = /^(\d{1,2}):(\d{2})/.exec(value || "");
+    return match ? Number(match[1]) * 60 + Number(match[2]) : 24 * 60;
+  };
+  return minutes(a.rawTime) - minutes(b.rawTime);
 }
 
 function getUpcomingEvents() {
@@ -53,7 +66,7 @@ function getUpcomingEvents() {
       const eventDate = new Date(`${event.date}T12:00:00`);
       return !Number.isNaN(eventDate.getTime()) && eventDate >= today;
     })
-    .sort((a, b) => new Date(a.date) - new Date(b.date));
+    .sort(compareEvents);
 }
 
 function renderNextMatch() {
@@ -106,7 +119,7 @@ function renderSchedule(filter = currentScheduleFilter) {
 
   const events = schedule
     .filter(event => filter === "all" || event.type === filter)
-    .sort((a, b) => new Date(a.date) - new Date(b.date));
+    .sort(compareEvents);
 
   if (events.length === 0) {
     const label = filter === "all" ? "EVENTS" : `${filter.toUpperCase()}S`;
@@ -443,7 +456,15 @@ async function loadSiteContent() {
     alumni.innerHTML = "<p class='text-muted'>Alumni profiles are temporarily unavailable.</p>";
   }
 
-   const news = document.getElementById("newsList");
+  // Show the number of players / alumni on the fold-out buttons
+  if (staffResult.status === "fulfilled") {
+    setToggleCount("rosterCollapse", (staffResult.value.profiles || []).filter(p => p.Role === "player").length);
+  }
+  if (alumniResult.status === "fulfilled") {
+    setToggleCount("alumniCollapse", (alumniResult.value.alumni || []).length);
+  }
+
+  const news = document.getElementById("newsList");
   if (newsResult.status === "fulfilled" && news) {
     news.innerHTML = (newsResult.value.articles || []).map((article, index) => {
       const imageUrl = safeHttpsUrl(article.ImageURL);
@@ -496,6 +517,44 @@ async function loadSiteContent() {
   }
 }
 
+function refreshToggle(button, expanded) {
+  const target = document.querySelector(button.dataset.bsTarget);
+  if (expanded === undefined) {
+    expanded = !!target && target.classList.contains("show");
+  }
+  const count = button.dataset.count ? ` (${button.dataset.count})` : "";
+  button.textContent = `${expanded ? "HIDE" : "SHOW"} ${button.dataset.label || ""}${count}`;
+}
+
+function setToggleCount(targetId, count) {
+  const button = document.querySelector(`.section-toggle[data-bs-target="#${targetId}"]`);
+  if (!button) return;
+  button.dataset.count = count;
+  refreshToggle(button);
+}
+
+function setupCollapsibleSections() {
+  document.querySelectorAll(".section-toggle").forEach(button => {
+    const target = document.querySelector(button.dataset.bsTarget);
+    if (!target) return;
+    target.addEventListener("show.bs.collapse", () => refreshToggle(button, true));
+    target.addEventListener("hide.bs.collapse", () => refreshToggle(button, false));
+    refreshToggle(button);
+  });
+
+  // Open the section automatically when someone jumps to it from the nav menu
+  const sectionTargets = { "#roster": "rosterCollapse", "#alumni": "alumniCollapse" };
+  const openFromHash = () => {
+    const id = sectionTargets[window.location.hash];
+    const target = id && document.getElementById(id);
+    if (target && window.bootstrap) {
+      bootstrap.Collapse.getOrCreateInstance(target, { toggle: false }).show();
+    }
+  };
+  window.addEventListener("hashchange", openFromHash);
+  openFromHash();
+}
+
 function setCurrentYear() {
   const year = document.getElementById("currentYear");
   if (year) year.textContent = new Date().getFullYear();
@@ -505,6 +564,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setupScheduleFilters();
   setupMessageCounter();
   setupJoinForm();
+  setupCollapsibleSections();
   setCurrentYear();
   loadSchedule();
   loadSeasonRecords();
