@@ -512,6 +512,22 @@ async function loadSiteContent() {
     const instagram = document.getElementById("instagramLink");
     const instagramUrl = safeHttpsUrl(settings.instagram_url);
     if (instagram && instagramUrl) instagram.href = instagramUrl;
+
+    const heroImageUrl = safeHttpsUrl(settings.hero_image_url);
+    const heroImage = document.querySelector(".hero-image");
+    if (heroImage && heroImageUrl) {
+      heroImage.style.backgroundImage = `url("${heroImageUrl}")`;
+    }
+
+    const aboutImageUrl = safeHttpsUrl(settings.about_image_url);
+    const aboutImage = document.querySelector(".about-image");
+    if (aboutImage && aboutImageUrl) {
+      aboutImage.classList.remove("placeholder-image");
+      aboutImage.textContent = "";
+      aboutImage.style.backgroundImage = `url("${aboutImageUrl}")`;
+      aboutImage.style.backgroundSize = "cover";
+      aboutImage.style.backgroundPosition = "center";
+    }
   } else {
     console.error("Unable to load site settings:", settingsResult.reason);
   }

@@ -1,5 +1,15 @@
 /*ADMIN PAGE*/
 
+function keepOneAdminSection(sectionId) {
+  const sections = document.querySelectorAll(`#${sectionId}`);
+  sections.forEach((section, index) => {
+    if (index > 0) section.remove();
+  });
+}
+
+keepOneAdminSection("admin-news");
+keepOneAdminSection("admin-settings");
+
 const PER_PAGE = 25;
 
 let currentPage = 1;
@@ -13,15 +23,20 @@ const backHomeButton = document.getElementById("backHomeButton");
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
 
 async function api(path, options = {}) {
-  const headers = { "Content-Type": "application/json" };
+  const headers = new Headers(options.headers || {});
+  const isFormData = options.body instanceof FormData;
+
+  if (options.body != null && !isFormData && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
   if (csrfToken) {
-    headers["X-CSRF-Token"] = csrfToken;
+    headers.set("X-CSRF-Token", csrfToken);
   }
 
   const response = await fetch(path, {
     credentials: "same-origin",
-    headers,
-    ...options
+    ...options,
+    headers
   });
 
   const data = await response.json().catch(() => ({}));
@@ -698,8 +713,10 @@ async function refreshManagedLists() {
 
   const settings = results[3];
   if (settings.status === 'fulfilled') {
-    byId('logoUrl').value = settings.value.logo_url || '';
     byId('instagramUrl').value = settings.value.instagram_url || '';
+    setManagedImagePreview('logoImagePreview', settings.value.logo_url || '');
+    setManagedImagePreview('heroImagePreview', settings.value.hero_image_url || '');
+    setManagedImagePreview('aboutImagePreview', settings.value.about_image_url || '');
     clearManagedError('settingsError');
   } else {
     showManagedError('settingsError', settings.reason);
@@ -764,21 +781,30 @@ byId('profileForm').addEventListener('submit', async event => {
     }
     resetProfileForm();
     await refreshManagedLists();
-  } catch (error) { showManagedError('profilesAdminError', error); }
+  } catch (error) {
+    showManagedError('profilesAdminError', error);
+  }
 });
 
 byId('alumniForm').addEventListener('submit', async event => {
   event.preventDefault();
   clearManagedError('alumniAdminError');
   try {
-    await api('/api/admin/alumni', { method: 'POST', body: JSON.stringify({
-      Name: byId('alumniName').value, GraduationYear: byId('alumniYear').value,
-      Position: byId('alumniPosition').value, ImageURL: byId('alumniImage').value,
-      Bio: byId('alumniBio').value
-    }) });
+    const formData = new FormData();
+    formData.append('Name', byId('alumniName').value);
+    formData.append('GraduationYear', byId('alumniYear').value);
+    formData.append('Position', byId('alumniPosition').value);
+    formData.append('Bio', byId('alumniBio').value);
+    if (byId('alumniImage').files[0]) {
+      formData.append('image', byId('alumniImage').files[0]);
+    }
+
+    await api('/api/admin/alumni', { method: 'POST', body: formData });
     event.target.reset();
     await refreshManagedLists();
-  } catch (error) { showManagedError('alumniAdminError', error); }
+  } catch (error) {
+    showManagedError('alumniAdminError', error);
+  }
 });
 
 function resetNewsForm() {
@@ -788,18 +814,19 @@ function resetNewsForm() {
   byId('newsPublished').checked = true;
   byId('newsSubmitButton').textContent = 'Publish Article';
   byId('newsCancelEdit').classList.add('d-none');
+  setManagedImagePreview('newsImagePreview', '');
 }
 
 function startNewsEdit(article) {
   editingNewsId = article.ArticleID;
   byId('newsId').value = article.ArticleID;
   byId('newsTitle').value = article.Title || '';
-  byId('newsImage').value = article.ImageURL || '';
   byId('newsSummary').value = article.Summary || '';
   byId('newsBody').value = article.Body || '';
   byId('newsPublished').checked = !!article.Published;
   byId('newsSubmitButton').textContent = 'Save Changes';
   byId('newsCancelEdit').classList.remove('d-none');
+  setManagedImagePreview('newsImagePreview', article.ImageURL || '');
   byId('admin-news').scrollIntoView({ behavior: 'smooth' });
 }
 
@@ -808,36 +835,60 @@ byId('newsCancelEdit').addEventListener('click', resetNewsForm);
 byId('newsForm').addEventListener('submit', async event => {
   event.preventDefault();
   clearManagedError('newsAdminError');
-  const payload = {
-    Title: byId('newsTitle').value, Summary: byId('newsSummary').value,
-    Body: byId('newsBody').value, ImageURL: byId('newsImage').value,
-    Published: byId('newsPublished').checked
-  };
+  const formData = new FormData();
+  formData.append('Title', byId('newsTitle').value);
+  formData.append('Summary', byId('newsSummary').value);
+  formData.append('Body', byId('newsBody').value);
+  formData.append('Published', byId('newsPublished').checked ? 'true' : 'false');
+  if (byId('newsImage').files[0]) {
+    formData.append('image', byId('newsImage').files[0]);
+  }
+
   try {
     if (editingNewsId) {
       await api(`/api/admin/news/${encodeURIComponent(editingNewsId)}`, {
-        method: 'PUT', body: JSON.stringify(payload)
+        method: 'PUT',
+        body: formData
       });
     } else {
-      await api('/api/admin/news', { method: 'POST', body: JSON.stringify(payload) });
+      await api('/api/admin/news', { method: 'POST', body: formData });
     }
     resetNewsForm();
     await refreshManagedLists();
-  } catch (error) { showManagedError('newsAdminError', error); }
+  } catch (error) {
+    showManagedError('newsAdminError', error);
+  }
 });
 
 byId('settingsForm').addEventListener('submit', async event => {
   event.preventDefault();
-  const box = byId('settingsMessage');
+  const message = byId('settingsMessage');
+  const errorBox = byId('settingsError');
+  errorBox.classList.add('d-none');
+  message.textContent = '';
+
+  const formData = new FormData();
+  formData.append('instagram_url', byId('instagramUrl').value);
+  const uploads = [
+    ['logoImage', 'logo_image'],
+    ['heroImage', 'hero_image'],
+    ['aboutImage', 'about_image']
+  ];
+  uploads.forEach(([inputId, fieldName]) => {
+    const file = byId(inputId).files[0];
+    if (file) formData.append(fieldName, file);
+  });
+
   try {
-    await api('/api/admin/site-settings', { method: 'PUT', body: JSON.stringify({
-      logo_url: byId('logoUrl').value, instagram_url: byId('instagramUrl').value
-    }) });
-    box.textContent = 'Settings saved.';
-    box.className = 'text-success mt-3';
+    await api('/api/admin/site-settings', { method: 'PUT', body: formData });
+    uploads.forEach(([inputId]) => { byId(inputId).value = ''; });
+    message.textContent = 'Settings saved.';
+    message.className = 'text-success mt-3';
+    await refreshManagedLists();
   } catch (error) {
-    box.textContent = error.message;
-    box.className = 'text-danger mt-3';
+    errorBox.textContent = error.message;
+    errorBox.classList.remove('d-none');
+    message.className = 'mt-3';
   }
 });
 

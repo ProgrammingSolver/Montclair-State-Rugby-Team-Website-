@@ -5,6 +5,8 @@ import secrets
 import uuid
 from datetime import date, timedelta
 
+from urllib.parse import urlsplit
+
 import click
 from flask import Flask, jsonify, render_template, request, send_from_directory, session, g
 from flask_cors import CORS
@@ -89,6 +91,65 @@ def csv_env(name, default):
 def column_max_length(model, column_name):
     column = model.__table__.columns.get(column_name)
     return getattr(getattr(column, "type", None), "length", None)
+from urllib.parse import urlsplit
+import ipaddress
+import re
+
+
+def validate_url(value, field_name="URL", required=False, allowed_domains=None):
+    if value in (None, ""):
+        if required:
+            return None, f"{field_name} is required"
+        return None, None
+
+    if not isinstance(value, str):
+        return None, f"{field_name} must be a valid URL"
+
+    value = value.strip()
+
+    if len(value) > 500:
+        return None, f"{field_name} must not exceed 500 characters"
+
+    if any(ord(char) < 32 or char.isspace() for char in value):
+        return None, f"{field_name} contains invalid characters"
+
+    try:
+        parsed = urlsplit(value)
+        hostname = parsed.hostname
+
+        if (
+            parsed.scheme.lower() != "https"
+            or not hostname
+            or not parsed.netloc
+            or parsed.username
+            or parsed.password
+        ):
+            return None, f"{field_name} must be a valid HTTPS URL"
+
+        if parsed.port is not None and not 1 <= parsed.port <= 65535:
+            return None, f"{field_name} has an invalid port"
+
+        try:
+            ipaddress.ip_address(hostname)
+            return None, f"{field_name} cannot use an IP address"
+        except ValueError:
+            pass
+
+        if not re.fullmatch(r"[A-Za-z0-9.-]+", hostname):
+            return None, f"{field_name} has an invalid hostname"
+
+        if allowed_domains:
+            hostname = hostname.lower().rstrip(".")
+            if not any(
+                hostname == domain or hostname.endswith("." + domain)
+                for domain in allowed_domains
+            ):
+                return None, f"{field_name} uses an unsupported domain"
+
+    except ValueError:
+        return None, f"{field_name} is not a valid URL"
+
+    return value, None
 
 # This validates a string, making sure that it is a valid string within the required length and having necessary data.
 def validate_string(value, field_name, required=False, max_length=None):
@@ -328,6 +389,7 @@ def configure_app(app):
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         API_KEY=os.getenv("API_KEY"),
         SECRET_KEY=secret_key,
+        MAX_CONTENT_LENGTH=12 * 1024 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Strict",
         SESSION_COOKIE_SECURE=secure_cookies,
@@ -441,6 +503,10 @@ def register_error_handlers(app):
     def not_found(_error):
         return jsonify({"error": "The resource not found"}), 404
 
+    @app.errorhandler(413)
+    def upload_too_large(_error):
+        return jsonify({"error": "The upload is too large. Images must be smaller than 12 MB."}), 413
+
     # If the rate limit is exceeded, this is thrown.
     @app.errorhandler(429)
     def rate_limit_exceeded(_error):
@@ -480,7 +546,9 @@ def register_site_routes(app):
 
     @app.route("/admin", methods=["GET"])
     def admin_page():
-        return render_template("admin.html")
+        response = app.make_response(render_template("admin.html"))
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        return response
 
     @app.route("/uploads/staff/<path:filename>", methods=["GET"])
     def staff_upload_file(filename):
@@ -494,7 +562,10 @@ def register_site_routes(app):
     def site_file(filename):
         if filename not in SITE_FILES:
             return jsonify({"error": "The resource not found"}), 404
-        return send_from_directory(SITE_DIR, filename)
+        response = app.make_response(send_from_directory(SITE_DIR, filename))
+        if filename in {"admin.js", "style.css", "script.js"}:
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        return response
 
     #added error handler for csrf
     @app.errorhandler(CSRFError)
@@ -1091,156 +1162,511 @@ def register_site_content_routes(app, limiter):
         return current_admin() is not None
 
     def serialize_profile(item):
-        return {"ProfileID": item.ProfileID, "Name": item.Name, "Role": item.Role, "Email": item.Email or "", "Position": item.Position or "", "ImageURL": item.ImageURL or "", "SortOrder": item.SortOrder}
+        return {
+            "ProfileID": item.ProfileID,
+            "Name": item.Name,
+            "Role": item.Role,
+            "Email": item.Email or "",
+            "Position": item.Position or "",
+            "ImageURL": item.ImageURL or "",
+            "SortOrder": item.SortOrder,
+        }
 
     def serialize_alumni(item):
-        return {"AlumniID": item.AlumniID, "Name": item.Name, "GraduationYear": item.GraduationYear or "", "Position": item.Position or "", "Bio": item.Bio or "", "ImageURL": item.ImageURL or ""}
+        return {
+            "AlumniID": item.AlumniID,
+            "Name": item.Name,
+            "GraduationYear": item.GraduationYear or "",
+            "Position": item.Position or "",
+            "Bio": item.Bio or "",
+            "ImageURL": item.ImageURL or "",
+        }
 
     def serialize_article(item):
-        return {"ArticleID": item.ArticleID, "Title": item.Title, "Summary": item.Summary or "", "Body": item.Body or "", "ImageURL": item.ImageURL or "", "Published": item.Published, "CreatedAt": item.CreatedAt.isoformat() if item.CreatedAt else ""}
+        return {
+            "ArticleID": item.ArticleID,
+            "Title": item.Title,
+            "Summary": item.Summary or "",
+            "Body": item.Body or "",
+            "ImageURL": item.ImageURL or "",
+            "Published": item.Published,
+            "CreatedAt": item.CreatedAt.isoformat() if item.CreatedAt else "",
+        }
+
+    def request_data():
+        if request.mimetype == "multipart/form-data":
+            return request.form.to_dict(), None
+        data = request.get_json(silent=True)
+        if isinstance(data, dict):
+            return data, None
+        return None, (jsonify({"error": "No request body was found"}), 400)
 
     def clean_text(data, key, limit, required=False):
         value = data.get(key, "")
-        if value is None: value = ""
-        if not isinstance(value, str): raise ValueError(f"{key} must be text")
+        if value is None:
+            value = ""
+        if not isinstance(value, str):
+            raise ValueError(f"{key} must be text")
         value = value.strip()
-        if required and not value: raise ValueError(f"{key} is required")
-        if len(value) > limit: raise ValueError(f"{key} must be {limit} characters or fewer")
+        if required and not value:
+            raise ValueError(f"{key} is required")
+        if len(value) > limit:
+            raise ValueError(f"{key} must be {limit} characters or fewer")
         return value or None
+
+    def parse_boolean(value, field_name):
+        if isinstance(value, bool):
+            return value
+        if value is None or value == "":
+            return True
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in {"true", "1", "yes", "on"}:
+                return True
+            if normalized in {"false", "0", "no", "off"}:
+                return False
+        raise ValueError(f"{field_name} must be true or false")
+
+    def save_uploaded_image(upload, prefix):
+        if upload is None or not upload.filename:
+            return None
+
+        if (upload.mimetype or "").lower() not in ALLOWED_STAFF_IMAGE_TYPES:
+            raise ValueError("Image must be a JPG, PNG, or WEBP file")
+
+        try:
+            from PIL import Image, ImageOps
+
+            upload.stream.seek(0)
+            image = Image.open(upload.stream)
+            if image.format not in {"JPEG", "PNG", "WEBP"}:
+                raise ValueError("Image must be a JPG, PNG, or WEBP file")
+            if image.width > 8000 or image.height > 8000 or image.width * image.height > 40000000:
+                raise ValueError("Image dimensions are too large")
+
+            image = ImageOps.exif_transpose(image)
+            image.load()
+            has_alpha = "A" in image.getbands() or "transparency" in image.info
+
+            os.makedirs(STAFF_UPLOAD_DIR, exist_ok=True)
+            if has_alpha:
+                image = image.convert("RGBA")
+                extension = "png"
+                image_format = "PNG"
+            else:
+                image = image.convert("RGB")
+                image.thumbnail((2400, 2400), Image.Resampling.LANCZOS)
+                extension = "jpg"
+                image_format = "JPEG"
+
+            filename = f"{prefix}-{uuid.uuid4().hex}.{extension}"
+            filepath = os.path.join(STAFF_UPLOAD_DIR, filename)
+            if image_format == "PNG":
+                image.save(filepath, format=image_format, optimize=True)
+            else:
+                image.save(filepath, format=image_format, quality=88, optimize=True)
+            return f"/uploads/staff/{filename}"
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise ValueError("Could not read that image file") from exc
+
+    def remove_uploaded_image(image_url):
+        if not isinstance(image_url, str) or not image_url.startswith("/uploads/staff/"):
+            return
+        filename = secure_filename(image_url.rsplit("/", 1)[-1])
+        if not filename:
+            return
+        filepath = os.path.realpath(os.path.join(STAFF_UPLOAD_DIR, filename))
+        upload_root = os.path.realpath(STAFF_UPLOAD_DIR)
+        if os.path.commonpath([filepath, upload_root]) != upload_root:
+            return
+        if os.path.isfile(filepath):
+            try:
+                os.remove(filepath)
+            except OSError:
+                app.logger.warning("Could not remove replaced image: %s", filename)
 
     @app.get("/api/staff-profiles")
     def public_staff_profiles():
-        items = db.session.scalars(select(StaffProfile).order_by(StaffProfile.SortOrder, StaffProfile.Name)).all()
+        items = db.session.scalars(
+            select(StaffProfile).order_by(StaffProfile.SortOrder, StaffProfile.Name)
+        ).all()
         if items:
-            return jsonify({"profiles": [serialize_profile(x) for x in items]})
+            return jsonify({"profiles": [serialize_profile(item) for item in items]})
+
         legacy = get_or_create_staff()
         fallback = []
-        for role, label, email_field, image_field in [("president", "PresidentName", "PresidentEmail", "PresidentImage"), ("coach", "CoachName", "CoachEmail", "CoachImage"), ("captain", "CaptainName", "CaptainEmail", "CaptainImage")]:
+        for role, label, email_field, image_field in [
+            ("president", "PresidentName", "PresidentEmail", "PresidentImage"),
+            ("coach", "CoachName", "CoachEmail", "CoachImage"),
+            ("captain", "CaptainName", "CaptainEmail", "CaptainImage"),
+        ]:
             name = getattr(legacy, label, None)
-            if name: fallback.append({"ProfileID": role, "Name": name, "Role": role, "Email": getattr(legacy, email_field, "") or "", "Position": "", "ImageURL": staff_image_url(getattr(legacy, image_field, None)), "SortOrder": 0})
+            if name:
+                fallback.append({
+                    "ProfileID": role,
+                    "Name": name,
+                    "Role": role,
+                    "Email": getattr(legacy, email_field, "") or "",
+                    "Position": "",
+                    "ImageURL": staff_image_url(getattr(legacy, image_field, None)),
+                    "SortOrder": 0,
+                })
         return jsonify({"profiles": fallback})
 
     @app.route("/api/admin/staff-profiles", methods=["GET", "POST"])
     def admin_staff_profiles():
-        if not admin_required(): return jsonify({"error": "Unauthorized"}), 401
+        if not admin_required():
+            return jsonify({"error": "Unauthorized"}), 401
+
         if request.method == "GET":
-            items = db.session.scalars(select(StaffProfile).order_by(StaffProfile.Role, StaffProfile.SortOrder, StaffProfile.Name)).all()
-            return jsonify({"profiles": [serialize_profile(x) for x in items]})
-        data, error = request_object()
-        if error: return error
+            items = db.session.scalars(
+                select(StaffProfile).order_by(
+                    StaffProfile.Role, StaffProfile.SortOrder, StaffProfile.Name
+                )
+            ).all()
+            return jsonify({"profiles": [serialize_profile(item) for item in items]})
+
+        data, error = request_data()
+        if error:
+            return error
+
+        image_url = None
         try:
-            name = clean_text(data, "Name", 100, True); role = clean_text(data, "Role", 30, True)
-            if role not in {"president", "coach", "captain", "player"}: raise ValueError("Role must be president, coach, captain, or player")
-            item = StaffProfile(ProfileID=str(uuid.uuid4()), Name=name, Role=role, Email=clean_text(data,"Email",254), Position=clean_text(data,"Position",100), ImageURL=clean_text(data,"ImageURL",500), SortOrder=int(data.get("SortOrder") or 0))
-            db.session.add(item); db.session.commit(); return jsonify(serialize_profile(item)), 201
-        except (ValueError, TypeError) as exc: return jsonify({"error": str(exc)}), 400
+            name = clean_text(data, "Name", 100, True)
+            role = clean_text(data, "Role", 30, True)
+            if role not in {"president", "coach", "captain", "player"}:
+                raise ValueError("Role must be president, coach, captain, or player")
+
+            email = clean_text(data, "Email", 254)
+            position = clean_text(data, "Position", 100)
+            sort_order = int(data.get("SortOrder") or 0)
+            image_url = save_uploaded_image(request.files.get("image"), "profile")
+
+            item = StaffProfile(
+                ProfileID=str(uuid.uuid4()),
+                Name=name,
+                Role=role,
+                Email=email,
+                Position=position,
+                ImageURL=image_url or "",
+                SortOrder=sort_order,
+            )
+            db.session.add(item)
+            db.session.commit()
+            return jsonify(serialize_profile(item)), 201
+        except (ValueError, TypeError) as exc:
+            db.session.rollback()
+            remove_uploaded_image(image_url)
+            return jsonify({"error": str(exc)}), 400
+        except SQLAlchemyError:
+            db.session.rollback()
+            remove_uploaded_image(image_url)
+            raise
 
     @app.route("/api/admin/staff-profiles/<string:item_id>", methods=["PUT", "DELETE"])
     def admin_staff_profile_item(item_id):
-        if not admin_required(): return jsonify({"error": "Unauthorized"}), 401
-
+        if not admin_required():
+            return jsonify({"error": "Unauthorized"}), 401
         try:
             uuid.UUID(item_id)
         except ValueError:
             return jsonify({"error": "Invalid ID format"}), 400
 
         item = db.session.get(StaffProfile, item_id)
-        if item is None: return jsonify({"error": "Profile not found"}), 404
-        if request.method == "DELETE": db.session.delete(item); db.session.commit(); return jsonify({"message": "Deleted"})
-        data, error = request_object()
-        if error: return error
+        if item is None:
+            return jsonify({"error": "Profile not found"}), 404
+        if request.method == "DELETE":
+            old_image = item.ImageURL
+            db.session.delete(item)
+            db.session.commit()
+            remove_uploaded_image(old_image)
+            return jsonify({"message": "Deleted"})
+
+        data, error = request_data()
+        if error:
+            return error
+        new_image = None
+        old_image = item.ImageURL
         try:
-            item.Name = clean_text(data,"Name",100,True); item.Role = clean_text(data,"Role",30,True)
-            if item.Role not in {"president", "coach", "captain", "player"}: raise ValueError("Invalid role")
-            item.Email = clean_text(data,"Email",254); item.Position = clean_text(data,"Position",100); item.ImageURL = clean_text(data,"ImageURL",500); item.SortOrder = int(data.get("SortOrder") or 0)
-            db.session.commit(); return jsonify(serialize_profile(item))
-        except (ValueError, TypeError) as exc: return jsonify({"error": str(exc)}), 400
+            item.Name = clean_text(data, "Name", 100, True)
+            item.Role = clean_text(data, "Role", 30, True)
+            if item.Role not in {"president", "coach", "captain", "player"}:
+                raise ValueError("Invalid role")
+            item.Email = clean_text(data, "Email", 254)
+            item.Position = clean_text(data, "Position", 100)
+            item.SortOrder = int(data.get("SortOrder") or 0)
+            new_image = save_uploaded_image(request.files.get("image"), "profile")
+            if new_image:
+                item.ImageURL = new_image
+            db.session.commit()
+            if new_image:
+                remove_uploaded_image(old_image)
+            return jsonify(serialize_profile(item))
+        except (ValueError, TypeError) as exc:
+            db.session.rollback()
+            remove_uploaded_image(new_image)
+            return jsonify({"error": str(exc)}), 400
+        except SQLAlchemyError:
+            db.session.rollback()
+            remove_uploaded_image(new_image)
+            raise
 
     @app.get("/api/alumni")
     def public_alumni():
-        items = db.session.scalars(select(AlumniProfile).order_by(AlumniProfile.GraduationYear.desc(), AlumniProfile.Name)).all()
-        return jsonify({"alumni": [serialize_alumni(x) for x in items]})
+        items = db.session.scalars(
+            select(AlumniProfile).order_by(
+                AlumniProfile.GraduationYear.desc(), AlumniProfile.Name
+            )
+        ).all()
+        return jsonify({"alumni": [serialize_alumni(item) for item in items]})
 
     @app.route("/api/admin/alumni", methods=["GET", "POST"])
     def admin_alumni():
-        if not admin_required(): return jsonify({"error": "Unauthorized"}), 401
-        if request.method == "GET": return jsonify({"alumni": [serialize_alumni(x) for x in db.session.scalars(select(AlumniProfile).order_by(AlumniProfile.Name)).all()]})
-        data, error = request_object()
-        if error: return error
+        if not admin_required():
+            return jsonify({"error": "Unauthorized"}), 401
+        if request.method == "GET":
+            items = db.session.scalars(select(AlumniProfile).order_by(AlumniProfile.Name)).all()
+            return jsonify({"alumni": [serialize_alumni(item) for item in items]})
+
+        data, error = request_data()
+        if error:
+            return error
+        image_url = None
         try:
-            item = AlumniProfile(AlumniID=str(uuid.uuid4()), Name=clean_text(data,"Name",100,True), GraduationYear=clean_text(data,"GraduationYear",10), Position=clean_text(data,"Position",100), Bio=clean_text(data,"Bio",1000), ImageURL=clean_text(data,"ImageURL",500))
-            db.session.add(item); db.session.commit(); return jsonify(serialize_alumni(item)), 201
-        except ValueError as exc: return jsonify({"error": str(exc)}), 400
+            image_url = save_uploaded_image(request.files.get("image"), "alumni")
+            item = AlumniProfile(
+                AlumniID=str(uuid.uuid4()),
+                Name=clean_text(data, "Name", 100, True),
+                GraduationYear=clean_text(data, "GraduationYear", 10),
+                Position=clean_text(data, "Position", 100),
+                Bio=clean_text(data, "Bio", 1000),
+                ImageURL=image_url or "",
+            )
+            db.session.add(item)
+            db.session.commit()
+            return jsonify(serialize_alumni(item)), 201
+        except (ValueError, TypeError) as exc:
+            db.session.rollback()
+            remove_uploaded_image(image_url)
+            return jsonify({"error": str(exc)}), 400
+        except SQLAlchemyError:
+            db.session.rollback()
+            remove_uploaded_image(image_url)
+            raise
 
     @app.route("/api/admin/alumni/<string:item_id>", methods=["PUT", "DELETE"])
     def admin_alumni_item(item_id):
-        if not admin_required(): return jsonify({"error": "Unauthorized"}), 401
-
+        if not admin_required():
+            return jsonify({"error": "Unauthorized"}), 401
         try:
             uuid.UUID(item_id)
         except ValueError:
             return jsonify({"error": "Invalid ID format"}), 400
 
-        item = db.session.get(AlumniProfile,item_id)
-        if item is None: return jsonify({"error":"Alumni profile not found"}),404
-        if request.method == "DELETE": db.session.delete(item); db.session.commit(); return jsonify({"message":"Deleted"})
-        data,error=request_object()
-        if error:return error
+        item = db.session.get(AlumniProfile, item_id)
+        if item is None:
+            return jsonify({"error": "Alumni profile not found"}), 404
+        if request.method == "DELETE":
+            old_image = item.ImageURL
+            db.session.delete(item)
+            db.session.commit()
+            remove_uploaded_image(old_image)
+            return jsonify({"message": "Deleted"})
+
+        data, error = request_data()
+        if error:
+            return error
+        new_image = None
+        old_image = item.ImageURL
         try:
-            item.Name=clean_text(data,"Name",100,True); item.GraduationYear=clean_text(data,"GraduationYear",10); item.Position=clean_text(data,"Position",100); item.Bio=clean_text(data,"Bio",1000); item.ImageURL=clean_text(data,"ImageURL",500); db.session.commit(); return jsonify(serialize_alumni(item))
-        except ValueError as exc:return jsonify({"error":str(exc)}),400
+            item.Name = clean_text(data, "Name", 100, True)
+            item.GraduationYear = clean_text(data, "GraduationYear", 10)
+            item.Position = clean_text(data, "Position", 100)
+            item.Bio = clean_text(data, "Bio", 1000)
+            new_image = save_uploaded_image(request.files.get("image"), "alumni")
+            if new_image:
+                item.ImageURL = new_image
+            db.session.commit()
+            if new_image:
+                remove_uploaded_image(old_image)
+            return jsonify(serialize_alumni(item))
+        except (ValueError, TypeError) as exc:
+            db.session.rollback()
+            remove_uploaded_image(new_image)
+            return jsonify({"error": str(exc)}), 400
+        except SQLAlchemyError:
+            db.session.rollback()
+            remove_uploaded_image(new_image)
+            raise
 
     @app.get("/api/news")
     def public_news():
-        items=db.session.scalars(select(NewsArticle).where(NewsArticle.Published.is_(True)).order_by(NewsArticle.CreatedAt.desc())).all()
-        return jsonify({"articles":[serialize_article(x) for x in items]})
+        items = db.session.scalars(
+            select(NewsArticle)
+            .where(NewsArticle.Published.is_(True))
+            .order_by(NewsArticle.CreatedAt.desc())
+        ).all()
+        return jsonify({"articles": [serialize_article(item) for item in items]})
 
     @app.route("/api/admin/news", methods=["GET", "POST"])
     def admin_news():
-        if not admin_required():return jsonify({"error":"Unauthorized"}),401
-        if request.method=="GET":return jsonify({"articles":[serialize_article(x) for x in db.session.scalars(select(NewsArticle).order_by(NewsArticle.CreatedAt.desc())).all()]})
-        data,error=request_object()
-        if error:return error
+        if not admin_required():
+            return jsonify({"error": "Unauthorized"}), 401
+        if request.method == "GET":
+            items = db.session.scalars(
+                select(NewsArticle).order_by(NewsArticle.CreatedAt.desc())
+            ).all()
+            return jsonify({"articles": [serialize_article(item) for item in items]})
+
+        data, error = request_data()
+        if error:
+            return error
+        image_url = None
         try:
-            item=NewsArticle(ArticleID=str(uuid.uuid4()),Title=clean_text(data,"Title",160,True),Summary=clean_text(data,"Summary",500),Body=clean_text(data,"Body",10000),ImageURL=clean_text(data,"ImageURL",500),Published=bool(data.get("Published",True)))
-            db.session.add(item);db.session.commit();return jsonify(serialize_article(item)),201
-        except ValueError as exc:return jsonify({"error":str(exc)}),400
+            image_url = save_uploaded_image(request.files.get("image"), "news")
+            item = NewsArticle(
+                ArticleID=str(uuid.uuid4()),
+                Title=clean_text(data, "Title", 160, True),
+                Summary=clean_text(data, "Summary", 500),
+                Body=clean_text(data, "Body", 10000),
+                ImageURL=image_url or "",
+                Published=parse_boolean(data.get("Published", True), "Published"),
+            )
+            db.session.add(item)
+            db.session.commit()
+            return jsonify(serialize_article(item)), 201
+        except (ValueError, TypeError) as exc:
+            db.session.rollback()
+            remove_uploaded_image(image_url)
+            return jsonify({"error": str(exc)}), 400
+        except SQLAlchemyError:
+            db.session.rollback()
+            remove_uploaded_image(image_url)
+            raise
 
     @app.route("/api/admin/news/<string:item_id>", methods=["PUT", "DELETE"])
     def admin_news_item(item_id):
-        if not admin_required():return jsonify({"error":"Unauthorized"}),401
-
+        if not admin_required():
+            return jsonify({"error": "Unauthorized"}), 401
         try:
             uuid.UUID(item_id)
         except ValueError:
             return jsonify({"error": "Invalid ID format"}), 400
 
-        item=db.session.get(NewsArticle,item_id)
-        if item is None:return jsonify({"error":"Article not found"}),404
-        if request.method=="DELETE":db.session.delete(item);db.session.commit();return jsonify({"message":"Deleted"})
-        data,error=request_object()
-        if error:return error
+        item = db.session.get(NewsArticle, item_id)
+        if item is None:
+            return jsonify({"error": "Article not found"}), 404
+        if request.method == "DELETE":
+            old_image = item.ImageURL
+            db.session.delete(item)
+            db.session.commit()
+            remove_uploaded_image(old_image)
+            return jsonify({"message": "Deleted"})
+
+        data, error = request_data()
+        if error:
+            return error
+        new_image = None
+        old_image = item.ImageURL
         try:
-            item.Title=clean_text(data,"Title",160,True);item.Summary=clean_text(data,"Summary",500);item.Body=clean_text(data,"Body",10000);item.ImageURL=clean_text(data,"ImageURL",500);item.Published=bool(data.get("Published",True));db.session.commit();return jsonify(serialize_article(item))
-        except ValueError as exc:return jsonify({"error":str(exc)}),400
+            item.Title = clean_text(data, "Title", 160, True)
+            item.Summary = clean_text(data, "Summary", 500)
+            item.Body = clean_text(data, "Body", 10000)
+            item.Published = parse_boolean(data.get("Published", True), "Published")
+            new_image = save_uploaded_image(request.files.get("image"), "news")
+            if new_image:
+                item.ImageURL = new_image
+            db.session.commit()
+            if new_image:
+                remove_uploaded_image(old_image)
+            return jsonify(serialize_article(item))
+        except (ValueError, TypeError) as exc:
+            db.session.rollback()
+            remove_uploaded_image(new_image)
+            return jsonify({"error": str(exc)}), 400
+        except SQLAlchemyError:
+            db.session.rollback()
+            remove_uploaded_image(new_image)
+            raise
 
     @app.route("/api/admin/site-settings", methods=["GET", "PUT"])
     def admin_site_settings():
-        if not admin_required():return jsonify({"error":"Unauthorized"}),401
-        if request.method=="GET":return jsonify({x.SettingKey:x.SettingValue or "" for x in db.session.scalars(select(SiteSetting)).all()})
-        data,error=request_object()
-        if error:return error
-        for key in ("logo_url", "instagram_url"):
-            value=data.get(key, "")
-            if not isinstance(value,str) or len(value)>500:return jsonify({"error":f"Invalid {key}"}),400
-            item=db.session.get(SiteSetting,key)
-            if item is None:item=SiteSetting(SettingKey=key);db.session.add(item)
-            item.SettingValue=value.strip()
-        db.session.commit();return jsonify({x.SettingKey:x.SettingValue or "" for x in db.session.scalars(select(SiteSetting)).all()})
+        if not admin_required():
+            return jsonify({"error": "Unauthorized"}), 401
+        if request.method == "GET":
+            return jsonify({
+                item.SettingKey: item.SettingValue or ""
+                for item in db.session.scalars(select(SiteSetting)).all()
+            })
+
+        data, error = request_data()
+        if error:
+            return error
+
+        existing = {
+            item.SettingKey: item.SettingValue or ""
+            for item in db.session.scalars(select(SiteSetting)).all()
+        }
+        instagram_url, instagram_error = validate_url(
+            data.get("instagram_url", ""),
+            field_name="Instagram URL",
+            required=False,
+            allowed_domains={"instagram.com"},
+        )
+        if instagram_error:
+            return jsonify({"error": instagram_error}), 400
+
+        updated_values = {
+            "instagram_url": instagram_url or "",
+            "logo_url": existing.get("logo_url", ""),
+            "hero_image_url": existing.get("hero_image_url", ""),
+            "about_image_url": existing.get("about_image_url", ""),
+        }
+        uploaded_images = {}
+        try:
+            for field_name, setting_key, prefix in [
+                ("logo_image", "logo_url", "logo"),
+                ("hero_image", "hero_image_url", "hero"),
+                ("about_image", "about_image_url", "about"),
+            ]:
+                image_url = save_uploaded_image(request.files.get(field_name), prefix)
+                if image_url:
+                    uploaded_images[setting_key] = image_url
+                    updated_values[setting_key] = image_url
+
+            for key, value in updated_values.items():
+                setting = db.session.get(SiteSetting, key)
+                if setting is None:
+                    setting = SiteSetting(SettingKey=key)
+                    db.session.add(setting)
+                setting.SettingValue = value
+
+            db.session.commit()
+            for key, new_image in uploaded_images.items():
+                remove_uploaded_image(existing.get(key, ""))
+            return jsonify({
+                item.SettingKey: item.SettingValue or ""
+                for item in db.session.scalars(select(SiteSetting)).all()
+            })
+        except (ValueError, TypeError) as exc:
+            db.session.rollback()
+            for image_url in uploaded_images.values():
+                remove_uploaded_image(image_url)
+            return jsonify({"error": str(exc)}), 400
+        except SQLAlchemyError:
+            db.session.rollback()
+            for image_url in uploaded_images.values():
+                remove_uploaded_image(image_url)
+            raise
 
     @app.get("/api/site-settings")
     def public_site_settings():
-        return jsonify({x.SettingKey:x.SettingValue or "" for x in db.session.scalars(select(SiteSetting)).all()})
+        return jsonify({
+            item.SettingKey: item.SettingValue or ""
+            for item in db.session.scalars(select(SiteSetting)).all()
+        })
 
 def register_user_routes(app, limiter):
     @app.route("/api/users", methods=["GET"])
