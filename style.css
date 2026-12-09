@@ -221,6 +221,10 @@ a {
   color: white !important;
 }
 
+.navbar {
+    border-bottom: 3px solid #ce2027;
+}
+
 .navbar.navbar-dark.bg-dark {
   min-height: 114px;
 
@@ -1182,6 +1186,26 @@ a {
 
   color: white;
 }
+
+.info-card {
+    background: #ffffff;
+    padding: 30px 24px;
+    border-radius: 12px;
+    height: 100%;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    cursor: default;
+}
+
+.info-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+}
+
+.info-icon {
+    font-size: 2.5rem;
+    margin-bottom: 15px;
+}
+
 
 .instagram-card {
   background:
