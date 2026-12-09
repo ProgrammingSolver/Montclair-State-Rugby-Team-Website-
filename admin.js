@@ -736,10 +736,26 @@ async function refreshManagedLists() {
     loadManagedSection('/api/admin/staff-profiles', 'profilesAdminList', 'profilesAdminError', 'profiles', 'ProfileID', item => `${escapeAdmin(item.Name)} · ${escapeAdmin(item.Role)}${item.Position ? ' · ' + escapeAdmin(item.Position) : ''}`),
     loadManagedSection('/api/admin/alumni', 'alumniAdminList', 'alumniAdminError', 'alumni', 'AlumniID', item => `${escapeAdmin(item.Name)} · ${escapeAdmin(item.GraduationYear)}`),
     loadManagedSection('/api/admin/news', 'newsAdminList', 'newsAdminError', 'articles', 'ArticleID', item => `${escapeAdmin(item.Title)} · ${item.Published ? 'Published' : 'Draft'}`),
+    api('/api/admin/staff'),
     api('/api/admin/site-settings')
   ]);
 
-  const settings = results[3];
+  const staff = results[3];
+  if (staff.status === 'fulfilled') {
+    const fields = [
+      ['PresidentName', 'presidentName', 'PresidentImage', 'presidentImagePreview', 'President'],
+      ['CoachName', 'coachName', 'CoachImage', 'coachImagePreview', 'Coach'],
+      ['CaptainName', 'captainName', 'CaptainImage', 'captainImagePreview', 'Captain']
+    ];
+    fields.forEach(([nameKey, nameId, imageKey, previewId, label]) => {
+      byId(nameId).value = staff.value[nameKey] || '';
+      setManagedImagePreview(previewId, staff.value[imageKey] || '', `Current ${label.toLowerCase()} photo`);
+    });
+  } else {
+    ['presidentError', 'coachError', 'captainError'].forEach(id => showManagedError(id, staff.reason));
+  }
+
+  const settings = results[4];
   if (settings.status === 'fulfilled') {
     byId('instagramUrl').value = settings.value.instagram_url || '';
     setManagedImagePreview('logoImagePreview', settings.value.logo_url || '', 'Current website logo');
@@ -960,6 +976,69 @@ previewSelectedImage('newsImage', 'newsImagePreview', 'Selected article photo');
 previewSelectedImage('logoImage', 'logoImagePreview', 'Selected website logo');
 previewSelectedImage('aboutImage', 'aboutImagePreview', 'Selected team action photo');
 previewSelectedImage('heroImage', 'heroImagePreview', 'Selected homepage background photo');
+previewSelectedImage('presidentImage', 'presidentImagePreview', 'Selected president photo');
+previewSelectedImage('coachImage', 'coachImagePreview', 'Selected coach photo');
+previewSelectedImage('captainImage', 'captainImagePreview', 'Selected captain photo');
+
+const staffFormConfigs = [
+  { role: 'president', nameId: 'presidentName', imageId: 'presidentImage', imageButtonId: 'presidentImageUpload', errorId: 'presidentError', successId: 'presidentSuccess', previewId: 'presidentImagePreview', label: 'President' },
+  { role: 'coach', nameId: 'coachName', imageId: 'coachImage', imageButtonId: 'coachImageUpload', errorId: 'coachError', successId: 'coachSuccess', previewId: 'coachImagePreview', label: 'Coach' },
+  { role: 'captain', nameId: 'captainName', imageId: 'captainImage', imageButtonId: 'captainImageUpload', errorId: 'captainError', successId: 'captainSuccess', previewId: 'captainImagePreview', label: 'Captain' }
+];
+
+async function saveStaffNames() {
+  const payload = {
+    PresidentName: byId('presidentName').value,
+    CoachName: byId('coachName').value,
+    CaptainName: byId('captainName').value
+  };
+  return api('/api/admin/staff', {
+    method: 'PUT',
+    body: JSON.stringify(payload)
+  });
+}
+
+staffFormConfigs.forEach(config => {
+  byId(`${config.role}Form`).addEventListener('submit', async event => {
+    event.preventDefault();
+    byId(config.errorId).classList.add('d-none');
+    byId(config.successId).classList.add('d-none');
+
+    try {
+      await saveStaffNames();
+      showSuccess(byId(config.successId), `${config.label} details saved.`);
+    } catch (error) {
+      showError(byId(config.errorId), error.message);
+    }
+  });
+
+  byId(config.imageButtonId).addEventListener('click', async () => {
+    const input = byId(config.imageId);
+    const file = input.files && input.files[0];
+    byId(config.errorId).classList.add('d-none');
+    byId(config.successId).classList.add('d-none');
+
+    if (!file) {
+      showError(byId(config.errorId), 'Choose a JPG, PNG, or WEBP image first.');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    try {
+      const data = await api(`/api/admin/staff/${config.role}/image`, {
+        method: 'POST',
+        body: formData
+      });
+      setManagedImagePreview(config.previewId, data.imageUrl || '', `Current ${config.label.toLowerCase()} photo`);
+      input.value = '';
+      showSuccess(byId(config.successId), `${config.label} photo uploaded.`);
+    } catch (error) {
+      showError(byId(config.errorId), error.message);
+    }
+  });
+});
 
 byId('settingsForm').addEventListener('submit', async event => {
   event.preventDefault();
