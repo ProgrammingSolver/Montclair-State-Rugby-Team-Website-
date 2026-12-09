@@ -423,8 +423,17 @@ def configure_app(app):
         ).strip().lower() in {"1", "true", "yes"}
     )
 
+    engine_options = {}
+    if not using_sqlite:
+        engine_options = {
+            "pool_pre_ping": True,
+            "pool_recycle": 300,
+            "pool_timeout": 30,
+        }
+
     app.config.update(
         SQLALCHEMY_DATABASE_URI=database_url,
+        SQLALCHEMY_ENGINE_OPTIONS=engine_options,
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
         API_KEY=os.getenv("API_KEY"),
         SECRET_KEY=secret_key,
@@ -693,9 +702,16 @@ def current_admin():
     admin_id = session.get("admin_id")
     if not admin_id:
         return None
-    admin = db.session.get(AdminAccount, admin_id)
+
+    admin = db.session.execute(
+        select(AdminAccount.AdminID, AdminAccount.Email).where(
+            AdminAccount.AdminID == admin_id
+        )
+    ).one_or_none()
+
     if admin is None:
         session.clear()
+
     return admin
 
 def register_recruitment_routes(app, limiter):
@@ -731,11 +747,22 @@ def register_admin_routes(app, limiter):
         if not isinstance(email, str) or not isinstance(password, str) or not email or not password:
             return jsonify({"error": "Email and Password are required"}), 400
 
-        admin = db.session.scalar(
-            select(AdminAccount).where(AdminAccount.Email == email.strip().lower())
-        )
+        admin = db.session.execute(
+            select(
+                AdminAccount.AdminID,
+                AdminAccount.Email,
+                AdminAccount.PasswordHash,
+            ).where(AdminAccount.Email == email.strip().lower())
+        ).one_or_none()
+
         password_hash = admin.PasswordHash if admin else dummy_password_hash
-        if not check_password_hash(password_hash, password) or admin is None:
+        try:
+            password_valid = check_password_hash(password_hash, password)
+        except (TypeError, ValueError):
+            app.logger.warning("An admin account has an invalid stored password hash")
+            password_valid = False
+
+        if admin is None or not password_valid:
             return jsonify({"error": "Invalid email or password"}), 401
 
         session.clear()
